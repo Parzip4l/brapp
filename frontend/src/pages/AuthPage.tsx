@@ -50,12 +50,9 @@ export function AuthPage({ onSignedIn }: { onSignedIn(u: User): void }) {
 
       <section className="auth-panel">
         <div className="auth-inner">
-          <div className="brand">
-            <img className="brand-logo" src="/logo.svg" alt="" width="36" height="36" />
-            Brapp
-          </div>
-          <h1 className="auth-title">Ngobrol dan pantau rombongan selama touring.</h1>
-          <p className="auth-lead">Intercom suara dan peta posisi untuk rombongan sampai 6 motor, langsung dari browser HP.</p>
+          <img className="auth-badge" src="/logo-badge.png" alt="Brendy App" width="480" height="552" />
+          <h1 className="auth-title">{mode === 'login' ? 'Touring bareng, tetap terhubung.' : 'Gabung ke rombongan.'}</h1>
+          <p className="auth-lead">Ngobrol lewat intercom, lihat posisi semua anggota di peta, dan ikuti rute yang sama sampai tujuan.</p>
 
           <div className="segmented" role="tablist">
             <button role="tab" aria-selected={mode === 'login'} onClick={() => { setMode('login'); setError(null); }}>

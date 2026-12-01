@@ -33,6 +33,8 @@ export function RidePage({ tourId }: { tourId: number }) {
         .tour(tourId)
         .then((r) => {
           if (stop) return;
+          // Tour yang sudah selesai langsung dibuka di halaman riwayat.
+          if (r.tour.ended_at) return navigate(`/riwayat/${tourId}`);
           setTour(r.tour);
           setMembers(r.members);
         })
@@ -68,9 +70,9 @@ function Lobby({ tour, route, members, onStart }: { tour: Tour; route: TourRoute
   const { user, toast } = useApp();
 
   async function share() {
-    const text = `Gabung tour "${tour.name}" di Brapp. Kode: ${tour.invite_code}`;
+    const text = `Gabung tour "${tour.name}" di Brendy App. Kode: ${tour.invite_code}`;
     try {
-      if (navigator.share) await navigator.share({ title: 'Brapp', text, url: location.origin });
+      if (navigator.share) await navigator.share({ title: 'Brendy App', text, url: location.origin });
       else {
         await navigator.clipboard.writeText(`${text}\n${location.origin}`);
         toast('Kode undangan disalin');
@@ -132,6 +134,7 @@ function Lobby({ tour, route, members, onStart }: { tour: Tour; route: TourRoute
 
         <div className="form-actions">
           <button className="btn btn-primary btn-lg" onClick={onStart}>Mulai ride</button>
+          {tour.is_owner && <FinishTourButton tour={tour} />}
           <button className="btn btn-quiet" onClick={leave}>Keluar dari tour</button>
         </div>
       </main>
@@ -192,6 +195,10 @@ function LiveRide({ tour, route, initialMembers, onEnd }: { tour: Tour; route: T
 
     const t = new MeshTransport(tour.id, user.id, {
       members: setMembers,
+      ended: () => {
+        toast('Tour sudah diselesaikan. Membuka riwayat.');
+        navigate(`/riwayat/${tour.id}`);
+      },
       alerts: (list) => {
         setServerAlerts(list);
         // SOS dari P2P yang tidak ada di server dan sudah lama: anggap sudah selesai (pesan "aman" mungkin hilang).
@@ -522,9 +529,7 @@ function LiveRide({ tour, route, initialMembers, onEnd }: { tour: Tour; route: T
   const sorted = [...riders].sort((a, b) => (a.isMe ? -1 : b.isMe ? 1 : (a.dist ?? 1e9) - (b.dist ?? 1e9)));
   const talkers = riders.filter((r) => r.speaking && !r.isMe).map((r) => r.m.name);
 
-  function end() {
-    onEnd();
-  }
+  const [endDialog, setEndDialog] = useState(false);
 
   return (
     <div className="ride">
@@ -554,6 +559,7 @@ function LiveRide({ tour, route, initialMembers, onEnd }: { tour: Tour; route: T
         )}
       </div>
 
+      {endDialog && <EndDialog tour={tour} onLeaveRide={onEnd} onClose={() => setEndDialog(false)} />}
       {sosSheet && <SosSheet onSend={sendSos} onCancel={() => setSosSheet(false)} />}
       {openAlert && (
         <AlertModal
@@ -568,7 +574,7 @@ function LiveRide({ tour, route, initialMembers, onEnd }: { tour: Tour; route: T
       )}
 
       <div className="ride-top">
-        <button className="btn btn-float" onClick={end}>Selesai</button>
+        <button className="btn btn-float" onClick={() => setEndDialog(true)}>Selesai</button>
         <ThemeQuickToggle />
         <div className="ride-title">
           <strong>{tour.name}</strong>
@@ -855,4 +861,67 @@ function RouteSummary({ tour, route }: { tour: Tour; route: TourRoute | null }) 
       <a className="btn btn-secondary" href={href}>{tour.is_owner ? 'Ubah rute' : 'Lihat itinerary'}</a>
     </section>
   );
+}
+
+/** Pilihan saat menekan "Selesai": berhenti ride sendiri, atau (pembuat tour) menutup tour untuk semua. */
+function EndDialog({ tour, onLeaveRide, onClose }: { tour: Tour; onLeaveRide(): void; onClose(): void }) {
+  const { toast } = useApp();
+  const [busy, setBusy] = useState(false);
+
+  async function finish() {
+    setBusy(true);
+    try {
+      await api.finishTour(tour.id);
+      toast('Tour selesai dan tersimpan di riwayat');
+      navigate(`/riwayat/${tour.id}`);
+    } catch (e) {
+      toast((e as Error).message);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="dialog-overlay" role="dialog" aria-modal="true" aria-labelledby="end-title" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="dialog">
+        <h2 id="end-title" className="dialog-title">Selesai ride?</h2>
+        {tour.is_owner ? (
+          <>
+            <button className="dialog-choice is-primary" onClick={finish} disabled={busy}>
+              <strong>{busy ? 'Menyimpan riwayat…' : 'Selesaikan tour untuk semua'}</strong>
+              <span>Jejak & statistik semua rider disimpan ke riwayat. Tour ini tidak bisa dipakai ride lagi.</span>
+            </button>
+            <button className="dialog-choice" onClick={onLeaveRide} disabled={busy}>
+              <strong>Berhenti ride untuk saya saja</strong>
+              <span>Rombongan tetap berjalan. Kamu bisa mulai ride lagi dari halaman tour.</span>
+            </button>
+          </>
+        ) : (
+          <>
+            <button className="dialog-choice is-primary" onClick={onLeaveRide}>
+              <strong>Berhenti ride</strong>
+              <span>Kamu bisa mulai ride lagi dari halaman tour.</span>
+            </button>
+            <p className="muted dialog-note">Tour diselesaikan oleh pembuat tour. Setelah itu riwayatnya muncul di beranda semua anggota.</p>
+          </>
+        )}
+        <button className="btn btn-quiet btn-block" onClick={onClose} disabled={busy}>Batal</button>
+      </div>
+    </div>
+  );
+}
+
+/** Di lobi: pembuat tour bisa menutup tour tanpa harus masuk layar ride. */
+function FinishTourButton({ tour }: { tour: Tour }) {
+  const { toast } = useApp();
+  async function finish() {
+    if (!confirm(`Selesaikan "${tour.name}"? Jejak & statistik disimpan ke riwayat dan tour tidak bisa dipakai ride lagi.`)) return;
+    try {
+      await api.finishTour(tour.id);
+      toast('Tour selesai dan tersimpan di riwayat');
+      navigate(`/riwayat/${tour.id}`);
+    } catch (e) {
+      toast((e as Error).message);
+    }
+  }
+  return <button className="btn btn-secondary" onClick={finish}>Selesaikan tour</button>;
 }

@@ -27,6 +27,7 @@ CREATE TABLE tours (
   route_coords   MEDIUMTEXT   NULL,
   route_distance INT UNSIGNED NULL,
   route_duration INT UNSIGNED NULL,
+  ended_at       INT UNSIGNED NULL,
   FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -102,5 +103,20 @@ CREATE TABLE tour_alerts (
   created_at  INT UNSIGNED NOT NULL,
   resolved_at INT UNSIGNED NULL,
   INDEX idx_active (tour_id, resolved_at),
+  FOREIGN KEY (tour_id) REFERENCES tours(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Ringkasan per rider setelah tour diselesaikan. track = jejak yang sudah disederhanakan [[lng,lat],...].
+CREATE TABLE tour_results (
+  tour_id    INT UNSIGNED NOT NULL,
+  user_id    INT UNSIGNED NOT NULL,
+  distance_m INT UNSIGNED NOT NULL DEFAULT 0,
+  moving_s   INT UNSIGNED NOT NULL DEFAULT 0,
+  avg_kmh    FLOAT NOT NULL DEFAULT 0,
+  max_kmh    FLOAT NOT NULL DEFAULT 0,
+  first_at   INT UNSIGNED NULL,
+  last_at    INT UNSIGNED NULL,
+  track      MEDIUMTEXT NULL,
+  PRIMARY KEY (tour_id, user_id),
   FOREIGN KEY (tour_id) REFERENCES tours(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

@@ -42,6 +42,7 @@ function tour_summary(array $t, int $uid): array
         'depart_at'    => isset($t['depart_at']) ? (int)$t['depart_at'] : null,
         'stop_count'   => (int)q('SELECT COUNT(*) FROM tour_stops WHERE tour_id = ?', [$t['id']])->fetchColumn(),
         'route_distance' => isset($t['route_distance']) ? (int)$t['route_distance'] : null,
+        'ended_at'     => isset($t['ended_at']) ? (int)$t['ended_at'] : null,
     ];
 }
 
@@ -50,7 +51,7 @@ function tours_list(): never
     $uid   = require_user();
     $tours = q(
         'SELECT t.* FROM tours t JOIN tour_members m ON m.tour_id = t.id
-         WHERE m.user_id = ? ORDER BY t.created_at DESC',
+         WHERE m.user_id = ? AND t.ended_at IS NULL ORDER BY t.created_at DESC',
         [$uid]
     )->fetchAll();
     json_out(['tours' => array_map(fn($t) => tour_summary($t, $uid), $tours)]);
@@ -81,6 +82,9 @@ function tours_join(): never
     }
 
     $already = q('SELECT 1 FROM tour_members WHERE tour_id = ? AND user_id = ?', [$tour['id'], $uid])->fetchColumn();
+    if (!$already && $tour['ended_at'] !== null) {
+        fail('Tour ini sudah selesai. Minta kode tour baru ke ketua rombongan.', 409);
+    }
     if (!$already) {
         $count = (int)q('SELECT COUNT(*) FROM tour_members WHERE tour_id = ?', [$tour['id']])->fetchColumn();
         $max   = (int)config('max_members', 6);

@@ -39,6 +39,7 @@ function live_poll(int $tourId): never
         'now'     => $now,
         'members' => tour_members($tourId),
         'alerts'  => tour_alerts($tourId),
+        'ended'   => q('SELECT ended_at FROM tours WHERE id = ?', [$tourId])->fetchColumn() !== null,
         'signals' => array_map(fn($s) => [
             'from'    => (int)$s['from_user'],
             'kind'    => $s['kind'],

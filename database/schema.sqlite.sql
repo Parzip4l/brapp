@@ -21,7 +21,8 @@ CREATE TABLE IF NOT EXISTS tours (
   depart_at      INTEGER NULL,
   route_coords   TEXT NULL,
   route_distance INTEGER NULL,
-  route_duration INTEGER NULL
+  route_duration INTEGER NULL,
+  ended_at       INTEGER NULL
 );
 
 CREATE TABLE IF NOT EXISTS tour_members (
@@ -89,3 +90,16 @@ CREATE TABLE IF NOT EXISTS tour_alerts (
   resolved_at INTEGER NULL
 );
 CREATE INDEX IF NOT EXISTS idx_alerts ON tour_alerts (tour_id, resolved_at);
+
+CREATE TABLE IF NOT EXISTS tour_results (
+  tour_id    INTEGER NOT NULL REFERENCES tours(id) ON DELETE CASCADE,
+  user_id    INTEGER NOT NULL,
+  distance_m INTEGER NOT NULL DEFAULT 0,
+  moving_s   INTEGER NOT NULL DEFAULT 0,
+  avg_kmh    REAL NOT NULL DEFAULT 0,
+  max_kmh    REAL NOT NULL DEFAULT 0,
+  first_at   INTEGER NULL,
+  last_at    INTEGER NULL,
+  track      TEXT NULL,
+  PRIMARY KEY (tour_id, user_id)
+);

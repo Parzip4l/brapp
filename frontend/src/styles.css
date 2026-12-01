@@ -1,4 +1,4 @@
-/* Brapp: bahasa visual rambu dan marka jalan.
+/* Brendy App: bahasa visual rambu dan marka jalan.
    Aspal + beton sebagai dasar, kuning marka sebagai satu-satunya aksen. */
 
 :root {
@@ -113,8 +113,9 @@ img { display: block; }
   letter-spacing: 0.01em;
   text-decoration: none;
 }
-.brand-logo { width: 36px; height: 36px; flex: none; }
-.auth-inner .brand-logo { width: 56px; height: 56px; }
+.brand-logo { width: 36px; height: 36px; flex: none; border-radius: 10px; }
+.auth-badge { display: block; width: auto; height: 132px; margin-bottom: 24px; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, .18)); }
+@media (min-width: 900px) { .auth-badge { height: 160px; } }
 
 /* ---------- tombol & form ---------- */
 
@@ -219,7 +220,6 @@ img { display: block; }
 
 .auth-panel { display: flex; justify-content: center; padding: 28px 16px calc(32px + var(--safe-bottom)); }
 .auth-inner { width: 100%; max-width: 400px; }
-.auth-inner .brand { margin-bottom: 28px; }
 .auth-title { font: 700 clamp(30px, 6vw, 42px)/1.08 var(--font-sign); letter-spacing: -0.015em; margin-bottom: 12px; }
 .auth-lead { color: var(--muted); font-size: 17px; margin-bottom: 28px; max-width: 36ch; }
 
@@ -874,4 +874,69 @@ img { display: block; }
 .pin-icon {
   width: 46px; height: 66px; object-fit: contain;
   filter: drop-shadow(0 0 1.2px #fff) drop-shadow(0 0 1.2px #fff) drop-shadow(0 2px 3px rgba(0, 0, 0, .35));
+}
+
+/* ---------- dialog umum ---------- */
+
+.dialog-overlay {
+  position: fixed; z-index: 40; inset: 0; display: grid; place-items: end center;
+  background: rgba(10, 12, 14, .55); padding: 16px 12px calc(16px + var(--safe-bottom));
+}
+.dialog {
+  width: 100%; max-width: 440px; display: grid; gap: 10px;
+  background: var(--surface); border-radius: 20px; padding: 20px; box-shadow: 0 20px 50px rgba(0, 0, 0, .4);
+}
+.dialog-title { font: 700 24px/1.15 var(--font-sign); margin-bottom: 4px; }
+.dialog-choice {
+  display: grid; gap: 4px; width: 100%; text-align: left; cursor: pointer;
+  padding: 14px 16px; border-radius: var(--r-lg);
+  background: var(--surface); border: 1.5px solid var(--line); color: var(--ink);
+}
+.dialog-choice strong { font: 700 18px/1.2 var(--font-sign); }
+.dialog-choice span { font-size: 14px; color: var(--muted); }
+.dialog-choice:hover:not(:disabled) { border-color: var(--ink); }
+.dialog-choice.is-primary { background: var(--fill-strong); border-color: var(--fill-strong); color: var(--on-fill); }
+.dialog-choice.is-primary span { color: var(--on-fill); opacity: .8; }
+.dialog-choice:disabled { opacity: .6; cursor: wait; }
+.dialog-note { font-size: 14px; }
+@media (min-width: 900px) { .dialog-overlay { place-items: center; } }
+
+/* ---------- riwayat ---------- */
+
+.history { max-width: 860px; margin: 0 auto; padding: 8px 16px calc(40px + var(--safe-bottom)); display: grid; gap: 24px; }
+.history-head { display: grid; gap: 4px; margin-top: -12px; }
+.history-facts { margin: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); }
+.history-facts dt { font-size: 13px; color: var(--muted); }
+.history-facts dd { margin: 0; font: 700 22px/1.2 var(--font-sign); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.history-map { height: min(56dvh, 460px); border-radius: var(--r-lg); overflow: hidden; border: 1px solid var(--line); background: var(--map-bg); isolation: isolate; }
+.track-end {
+  display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px 2px 4px; white-space: nowrap;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 999px;
+  font: 600 13px/1.3 var(--font-sign); color: var(--ink); box-shadow: 0 2px 6px var(--shadow);
+}
+.track-end::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--c); border: 2px solid #fff; }
+
+.result-list { display: grid; gap: 8px; }
+.result {
+  width: 100%; display: grid; grid-template-columns: 6px 36px 1fr; gap: 4px 12px; align-items: center; text-align: left;
+  padding: 12px 14px 12px 0; overflow: hidden; cursor: pointer;
+  background: var(--surface); border: 1.5px solid var(--line); border-radius: var(--r-lg); color: var(--ink);
+}
+.result:hover { border-color: var(--line-strong); }
+.result.is-focus { border-color: var(--ink); }
+.result-swatch { grid-row: 1 / span 2; align-self: stretch; margin: -12px 0; }
+.result-id { display: grid; min-width: 0; }
+.result-id strong { font: 600 17px/1.25 var(--font-sign); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.result-id > span { font-size: 14px; color: var(--muted); }
+.result-stats { grid-column: 3; margin: 6px 0 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.result-stats dt { font-size: 12px; color: var(--muted); }
+.result-stats dd { margin: 0; font: 700 16px/1.2 var(--font-sign); white-space: nowrap; }
+.sos-log { display: grid; gap: 8px; }
+.sos-log li { display: grid; grid-template-columns: 56px 1fr; gap: 8px; padding: 10px 12px; background: var(--surface); border-left: 4px solid var(--sos); border-radius: 0 var(--r) var(--r) 0; }
+.sos-log strong { font: 700 16px/1.3 var(--font-sign); font-variant-numeric: tabular-nums; }
+.history-title { margin-top: 28px; }
+.history-riders { color: var(--muted); font-size: 14px; white-space: nowrap; }
+@media (max-width: 520px) {
+  .history-facts { grid-template-columns: repeat(2, 1fr); }
+  .result-stats { grid-column: 2 / span 2; grid-template-columns: repeat(2, 1fr); }
 }

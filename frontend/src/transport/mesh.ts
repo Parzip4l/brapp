@@ -17,6 +17,8 @@ export interface TransportEvents {
   link(state: LinkState): void;
   /** SOS aktif menurut server (cadangan saat koneksi langsung putus). */
   alerts(alerts: Alert[]): void;
+  /** Pembuat tour menyelesaikan tour. */
+  ended(): void;
   /** Pesan langsung dari rider lain, misalnya SOS. */
   peerMessage(userId: number, msg: PeerMessage): void;
 }
@@ -125,6 +127,10 @@ export class MeshTransport {
         this.failures = 0;
         this.on.members(res.members);
         this.on.alerts(res.alerts ?? []);
+        if (res.ended) {
+          this.on.ended();
+          break;
+        }
         this.syncMembers(res.members);
         for (const s of res.signals) await this.handleSignal(s);
         this.watchdog();

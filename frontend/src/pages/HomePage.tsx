@@ -2,18 +2,21 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { navigate, useApp } from '../App';
 import { Header } from '../components/Header';
 import { api } from '../lib/api';
-import type { Tour } from '../lib/types';
+import { formatClock, formatDay, formatDuration, formatKm } from '../lib/routing';
+import type { HistoryItem, Tour } from '../lib/types';
 
 export function HomePage() {
   const { user } = useApp();
   const [tours, setTours] = useState<Tour[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [history, setHistory] = useState<HistoryItem[]>([]);
 
   useEffect(() => {
     api
       .tours()
       .then((r) => setTours(r.tours))
       .catch((e) => setLoadError(e.message));
+    api.history().then((r) => setHistory(r.tours)).catch(() => {});
   }, []);
 
   return (
@@ -54,6 +57,28 @@ export function HomePage() {
                 </li>
               ))}
             </ul>
+            {history.length > 0 && (
+              <>
+                <h2 className="section-title history-title">Riwayat touring</h2>
+                <ul>
+                  {history.map((h) => (
+                    <li key={h.id}>
+                      <a className="tour-row" href={`#/riwayat/${h.id}`}>
+                        <span className="tour-row-main">
+                          <span className="tour-row-name">{h.name}</span>
+                          <span className="tour-row-meta">
+                            {formatDay(h.started)}, {formatClock(h.started)}
+                            {h.distance > 0 && <span>{formatKm(h.distance)}</span>}
+                            {h.finished > h.started && <span>{formatDuration(h.finished - h.started)}</span>}
+                          </span>
+                        </span>
+                        <span className="history-riders">{h.riders} rider</span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
           </section>
         </div>
       </main>

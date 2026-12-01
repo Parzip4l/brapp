@@ -36,6 +36,34 @@ export interface Tour {
   depart_at: number | null;
   stop_count: number;
   route_distance: number | null;
+  ended_at: number | null;
+}
+
+export interface HistoryItem {
+  id: number;
+  name: string;
+  ended_at: number;
+  started: number;
+  finished: number;
+  riders: number;
+  distance: number; // meter, jarak rider terjauh
+}
+
+export interface RiderResult extends User {
+  distance: number;
+  moving: number; // detik bergerak
+  avg_kmh: number;
+  max_kmh: number;
+  first_at: number | null;
+  last_at: number | null;
+  track: [number, number][];
+}
+
+export interface HistoryDetail {
+  tour: Tour;
+  route: TourRoute;
+  riders: RiderResult[];
+  alerts: { name: string; reason: SosReason; created_at: number; resolved_at: number | null; helpers: string[] }[];
 }
 
 export type StopKind = 'start' | 'rest' | 'fuel' | 'food' | 'photo' | 'hotel' | 'other' | 'finish';
