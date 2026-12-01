@@ -73,16 +73,9 @@ function profile_upload_icon(): never
         fail('Gambar tidak bisa dibaca. Gunakan PNG, JPG, atau WebP.', 422);
     }
 
-    // Potong tengah jadi persegi lalu kecilkan ke 128px. Hasil selalu PNG baru,
-    // jadi isi file asli (termasuk metadata) tidak pernah disimpan.
-    $w = imagesx($src);
-    $h = imagesy($src);
-    $side = min($w, $h);
-    $dst = imagecreatetruecolor(128, 128);
-    imagealphablending($dst, false);
-    imagesavealpha($dst, true);
-    imagefill($dst, 0, 0, imagecolorallocatealpha($dst, 0, 0, 0, 127));
-    imagecopyresampled($dst, $src, 0, 0, (int)(($w - $side) / 2), (int)(($h - $side) / 2), 128, 128, $side, $side);
+    // Kecilkan (tanpa memotong), buang latar polos, lalu pangkas ke bentuk motor.
+    // Hasil selalu PNG baru, jadi isi file asli (termasuk metadata) tidak pernah disimpan.
+    $dst = icon_process($src);
 
     $dir = config('upload_dir');
     if (!is_dir($dir) && !mkdir($dir, 0755, true)) {
@@ -108,4 +101,159 @@ function delete_icon_file(?string $url): void
     if (is_file($file)) {
         @unlink($file);
     }
+}
+
+const ICON_MAX = 220;      // sisi terpanjang ikon (px)
+const BG_TOLERANCE = 60;   // seberapa mirip warna dengan latar untuk dianggap latar
+
+/** Siapkan gambar upload jadi ikon motor: ukuran kecil, latar transparan, rapat ke objek. */
+function icon_process(GdImage $src): GdImage
+{
+    $w = imagesx($src);
+    $h = imagesy($src);
+    $scale = min(1, ICON_MAX / max($w, $h));
+    $nw = max(1, (int)round($w * $scale));
+    $nh = max(1, (int)round($h * $scale));
+
+    $img = imagecreatetruecolor($nw, $nh);
+    imagealphablending($img, false);
+    imagesavealpha($img, true);
+    imagefill($img, 0, 0, imagecolorallocatealpha($img, 0, 0, 0, 127));
+    imagecopyresampled($img, $src, 0, 0, 0, 0, $nw, $nh, $w, $h);
+
+    icon_remove_background($img);
+    return icon_trim($img);
+}
+
+/**
+ * Buang latar polos: mulai dari tepi gambar, semua piksel yang warnanya mirip warna sudut
+ * dijadikan transparan (flood fill), jadi bagian motor yang kebetulan putih di tengah tidak ikut hilang.
+ */
+function icon_remove_background(GdImage $img): void
+{
+    $w = imagesx($img);
+    $h = imagesy($img);
+    $px = fn(int $x, int $y) => imagecolorat($img, $x, $y);
+    $rgba = fn(int $c) => [($c >> 16) & 0xFF, ($c >> 8) & 0xFF, $c & 0xFF, ($c >> 24) & 0x7F];
+
+    $corners = [$rgba($px(0, 0)), $rgba($px($w - 1, 0)), $rgba($px(0, $h - 1)), $rgba($px($w - 1, $h - 1))];
+    foreach ($corners as $c) {
+        if ($c[3] > 100) {
+            return; // gambar sudah punya latar transparan
+        }
+    }
+    // Pakai warna sudut sebagai warna latar; kalau sudut-sudutnya beda jauh, latarnya bukan warna polos.
+    $bg = [0, 0, 0];
+    foreach ($corners as $c) {
+        $bg[0] += $c[0] / 4;
+        $bg[1] += $c[1] / 4;
+        $bg[2] += $c[2] / 4;
+    }
+    $dist = fn(array $c) => sqrt(($c[0] - $bg[0]) ** 2 + ($c[1] - $bg[1]) ** 2 + ($c[2] - $bg[2]) ** 2);
+    foreach ($corners as $c) {
+        if ($dist($c) > BG_TOLERANCE) {
+            return;
+        }
+    }
+
+    $clear = imagecolorallocatealpha($img, 0, 0, 0, 127);
+    $seen = [];
+    $queue = [];
+    for ($x = 0; $x < $w; $x++) {
+        $queue[] = [$x, 0];
+        $queue[] = [$x, $h - 1];
+    }
+    for ($y = 0; $y < $h; $y++) {
+        $queue[] = [0, $y];
+        $queue[] = [$w - 1, $y];
+    }
+    while ($queue) {
+        [$x, $y] = array_pop($queue);
+        if ($x < 0 || $y < 0 || $x >= $w || $y >= $h) {
+            continue;
+        }
+        $k = $y * $w + $x;
+        if (isset($seen[$k])) {
+            continue;
+        }
+        $seen[$k] = true;
+        $c = $rgba($px($x, $y));
+        if ($c[3] < 100 && $dist($c) > BG_TOLERANCE) {
+            continue; // bagian motor
+        }
+        imagesetpixel($img, $x, $y, $clear);
+        $queue[] = [$x + 1, $y];
+        $queue[] = [$x - 1, $y];
+        $queue[] = [$x, $y + 1];
+        $queue[] = [$x, $y - 1];
+    }
+
+    // Haluskan pinggiran: piksel di tepi objek yang warnanya masih dekat dengan latar (sisa anti-alias)
+    // dibuat semi-transparan, supaya tidak ada garis putih di sekeliling motor.
+    for ($pass = 0; $pass < 2; $pass++) {
+        $edits = [];
+        for ($y = 0; $y < $h; $y++) {
+            for ($x = 0; $x < $w; $x++) {
+                $c = $rgba($px($x, $y));
+                if ($c[3] >= 100) {
+                    continue;
+                }
+                $touchesClear = false;
+                foreach ([[1, 0], [-1, 0], [0, 1], [0, -1]] as [$dx, $dy]) {
+                    $nx = $x + $dx;
+                    $ny = $y + $dy;
+                    if ($nx >= 0 && $ny >= 0 && $nx < $w && $ny < $h && (($px($nx, $ny) >> 24) & 0x7F) >= 100) {
+                        $touchesClear = true;
+                        break;
+                    }
+                }
+                if (!$touchesClear) {
+                    continue;
+                }
+                $d = $dist($c);
+                if ($d < BG_TOLERANCE * 2.5) {
+                    $keep = max(0.0, min(1.0, ($d - BG_TOLERANCE) / (BG_TOLERANCE * 1.5)));
+                    $edits[] = [$x, $y, $c, (int)round(127 * (1 - $keep * 0.85))];
+                }
+            }
+        }
+        foreach ($edits as [$x, $y, $c, $alpha]) {
+            imagesetpixel($img, $x, $y, imagecolorallocatealpha($img, $c[0], $c[1], $c[2], max($c[3], $alpha)));
+        }
+    }
+}
+
+/** Pangkas area transparan di sekeliling objek (sisakan 2px). */
+function icon_trim(GdImage $img): GdImage
+{
+    $w = imagesx($img);
+    $h = imagesy($img);
+    $minX = $w;
+    $minY = $h;
+    $maxX = -1;
+    $maxY = -1;
+    for ($y = 0; $y < $h; $y++) {
+        for ($x = 0; $x < $w; $x++) {
+            if (((imagecolorat($img, $x, $y) >> 24) & 0x7F) < 110) {
+                $minX = min($minX, $x);
+                $maxX = max($maxX, $x);
+                $minY = min($minY, $y);
+                $maxY = max($maxY, $y);
+            }
+        }
+    }
+    if ($maxX < 0) {
+        return $img; // seluruhnya transparan, biarkan
+    }
+    $minX = max(0, $minX - 2);
+    $minY = max(0, $minY - 2);
+    $cw = min($w, $maxX + 3) - $minX;
+    $ch = min($h, $maxY + 3) - $minY;
+
+    $out = imagecreatetruecolor($cw, $ch);
+    imagealphablending($out, false);
+    imagesavealpha($out, true);
+    imagefill($out, 0, 0, imagecolorallocatealpha($out, 0, 0, 0, 127));
+    imagecopy($out, $img, 0, 0, $minX, $minY, $cw, $ch);
+    return $out;
 }

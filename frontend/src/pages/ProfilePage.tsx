@@ -71,10 +71,7 @@ export function ProfilePage() {
           <div className="garage-road" />
           <div className="garage-bike">
             {user.icon_url ? (
-              <span className="garage-photo-wrap">
-                <span className="garage-arrow" aria-hidden="true" />
-                <img className="garage-photo" src={user.icon_url} alt="Ikon motor kamu" />
-              </span>
+              <img className="garage-icon" src={user.icon_url} alt="Ikon motor kamu" />
             ) : (
               <Bike user={preview} size={96} glyphOnly />
             )}
@@ -152,7 +149,7 @@ export function ProfilePage() {
               )}
               <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => upload(e.target.files?.[0])} />
             </div>
-            <small>Foto motor atau logo klub. Dipotong persegi, maksimal 2 MB. Di peta tampil bulat, tanpa arah hadap.</small>
+            <small>Pakai gambar motor tampak atas yang menghadap ke atas. Latar polos (misalnya putih) otomatis dibuang. Maksimal 2 MB.</small>
           </div>
 
           <ThemeSetting />

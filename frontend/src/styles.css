@@ -253,7 +253,7 @@ img { display: block; }
 
 .bike-glyph { display: inline-block; line-height: 0; flex: none; }
 .bike-glyph svg { width: 100%; height: 100%; }
-.bike-photo { border-radius: 50%; object-fit: cover; background: var(--bg); flex: none; }
+.bike-photo { object-fit: contain; flex: none; }
 
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 20px; display: grid; gap: 16px; }
 .panel .section-title { margin-bottom: 0; }
@@ -495,8 +495,6 @@ img { display: block; }
 .pin { position: relative; width: 46px; height: 46px; display: grid; place-items: center; cursor: default; }
 .pin-rotor { position: absolute; inset: -16px 0; display: grid; place-items: center; }
 .pin-rotor svg { filter: drop-shadow(0 0 1.2px #fff) drop-shadow(0 0 1.2px #fff) drop-shadow(0 2px 3px rgba(0, 0, 0, .35)); }
-.pin-photo { position: relative; width: 46px; height: 46px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 2px 5px rgba(0, 0, 0, .35); object-fit: cover; }
-.pin-arrow { position: absolute; top: 2px; left: 50%; margin-left: -8px; border: 8px solid transparent; border-top: 0; border-bottom: 11px solid var(--fill-strong); }
 .pin-label {
   position: absolute; top: calc(100% + 18px); left: 50%; transform: translateX(-50%);
   padding: 2px 8px; white-space: nowrap; pointer-events: none;
@@ -659,7 +657,7 @@ img { display: block; }
 /* ---------- label kecepatan & detail rider ---------- */
 
 .pin:focus-visible { outline: none; }
-.pin:focus-visible .pin-rotor svg, .pin:focus-visible .pin-photo { outline: 2px solid var(--ink); outline-offset: 4px; border-radius: 6px; }
+.pin:focus-visible .pin-rotor svg, .pin:focus-visible .pin-icon { outline: 2px solid var(--ink); outline-offset: 4px; border-radius: 6px; }
 .pin { cursor: pointer; }
 .pin-speed {
   position: absolute; bottom: calc(100% + 20px); left: 50%; transform: translateX(-50%);
@@ -678,7 +676,7 @@ img { display: block; }
   content: ''; position: absolute; width: 70px; height: 70px; border-radius: 50%;
   border: 3px solid var(--ink); background: rgba(255, 255, 255, .4);
 }
-.pin.is-selected .pin-rotor, .pin.is-selected .pin-photo { z-index: 1; }
+.pin.is-selected .pin-rotor { z-index: 1; }
 
 .rider-button { cursor: pointer; border-radius: var(--r); }
 .rider-button:hover { background: var(--surface-2); }
@@ -870,12 +868,10 @@ img { display: block; }
 @keyframes sos-ring { from { transform: scale(.6); opacity: 1; } to { transform: scale(1.3); opacity: 0; } }
 
 /* Pratinjau ikon upload di profil: bulat dengan panah arah, sama seperti di peta */
-.garage-photo-wrap { position: relative; display: grid; place-items: center; width: 132px; height: 150px; }
-.garage-photo {
-  width: 120px; height: 120px; border-radius: 50%; object-fit: cover;
-  border: 4px solid #fff; box-shadow: 0 6px 16px rgba(0, 0, 0, .5); margin-top: 18px;
-}
-.garage-arrow {
-  position: absolute; top: 0; left: 50%; margin-left: -12px;
-  border: 12px solid transparent; border-top: 0; border-bottom: 18px solid #fff;
+.garage-icon { display: block; width: 130px; height: 190px; object-fit: contain; }
+
+/* Ikon upload di peta: tanpa bingkai, garis tepi putih tipis supaya terlihat di atas peta */
+.pin-icon {
+  width: 46px; height: 66px; object-fit: contain;
+  filter: drop-shadow(0 0 1.2px #fff) drop-shadow(0 0 1.2px #fff) drop-shadow(0 2px 3px rgba(0, 0, 0, .35));
 }

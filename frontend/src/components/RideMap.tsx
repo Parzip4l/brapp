@@ -155,12 +155,12 @@ export function RideMap({ pins, camera, focusId, route, nextStopIndex, onUserPan
         const rotor = document.createElement('div');
         rotor.className = 'pin-rotor';
         if (p.member.icon_url) {
+          // Ikon upload diperlakukan seperti ikon motor: tanpa bingkai, ikut berputar sesuai arah.
           const img = document.createElement('img');
           img.src = p.member.icon_url;
           img.alt = '';
-          img.className = 'pin-photo';
-          el.append(img);
-          rotor.innerHTML = '<span class="pin-arrow"></span>';
+          img.className = 'pin-icon';
+          rotor.append(img);
         } else {
           rotor.innerHTML = bikeSvg(p.member.bike_type, p.member.bike_color, 36);
         }
