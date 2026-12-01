@@ -12,6 +12,7 @@ export interface RiderPin {
   isMe: boolean;
   stale: boolean;
   speaking: boolean;
+  sos?: boolean;
 }
 
 interface Anim {
@@ -194,6 +195,7 @@ export function RideMap({ pins, camera, focusId, route, nextStopIndex, onUserPan
       a.el.classList.toggle('is-me', p.isMe);
       a.el.classList.toggle('is-stale', p.stale);
       a.el.classList.toggle('is-speaking', p.speaking);
+      a.el.classList.toggle('is-sos', !!p.sos);
       a.el.classList.toggle('is-selected', id === focusId);
       // Rider yang dipilih selalu tampil di atas marker lain.
       a.el.style.zIndex = id === focusId ? '3' : p.isMe ? '2' : '1';

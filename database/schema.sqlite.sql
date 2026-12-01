@@ -75,3 +75,17 @@ CREATE TABLE IF NOT EXISTS tour_stops (
   leg_duration INTEGER NULL
 );
 CREATE INDEX IF NOT EXISTS idx_stops ON tour_stops (tour_id, seq);
+
+CREATE TABLE IF NOT EXISTS tour_alerts (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  tour_id     INTEGER NOT NULL REFERENCES tours(id) ON DELETE CASCADE,
+  user_id     INTEGER NOT NULL,
+  reason      TEXT NOT NULL,
+  note        TEXT NOT NULL DEFAULT '',
+  lat         REAL NULL,
+  lng         REAL NULL,
+  acks        TEXT NOT NULL DEFAULT '[]',
+  created_at  INTEGER NOT NULL,
+  resolved_at INTEGER NULL
+);
+CREATE INDEX IF NOT EXISTS idx_alerts ON tour_alerts (tour_id, resolved_at);

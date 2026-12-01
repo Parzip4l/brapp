@@ -38,6 +38,7 @@ function live_poll(int $tourId): never
     json_out([
         'now'     => $now,
         'members' => tour_members($tourId),
+        'alerts'  => tour_alerts($tourId),
         'signals' => array_map(fn($s) => [
             'from'    => (int)$s['from_user'],
             'kind'    => $s['kind'],

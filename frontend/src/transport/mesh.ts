@@ -1,5 +1,5 @@
 import { api } from '../lib/api';
-import type { Member, Position, Signal } from '../lib/types';
+import type { Alert, Member, Position, Signal } from '../lib/types';
 
 // Lapisan transport peer-to-peer (mesh) untuk rombongan kecil (≤6 rider).
 // Suara dan GPS berjalan langsung antar-HP lewat WebRTC.
@@ -15,7 +15,16 @@ export interface TransportEvents {
   peerStream(userId: number, stream: MediaStream | null): void;
   peerPosition(userId: number, pos: Position): void;
   link(state: LinkState): void;
+  /** SOS aktif menurut server (cadangan saat koneksi langsung putus). */
+  alerts(alerts: Alert[]): void;
+  /** Pesan langsung dari rider lain, misalnya SOS. */
+  peerMessage(userId: number, msg: PeerMessage): void;
 }
+
+export type PeerMessage =
+  | { t: 'sos'; reason: Alert['reason']; lat: number | null; lng: number | null; at: number }
+  | { t: 'sos-off' }
+  | { t: 'sos-ack'; to: number };
 
 interface Peer {
   id: number;
@@ -73,6 +82,24 @@ export class MeshTransport {
     this.stream?.getAudioTracks().forEach((t) => (t.enabled = !muted));
   }
 
+  /** Kirim pesan penting (SOS) ke semua rider yang tersambung langsung. Paket kecil, dikirim 3x supaya tahan paket hilang. */
+  broadcast(msg: PeerMessage) {
+    const data = JSON.stringify(msg);
+    for (let i = 0; i < 3; i++) {
+      setTimeout(() => {
+        for (const p of this.peers.values()) {
+          if (p.dc?.readyState === 'open') {
+            try {
+              p.dc.send(data);
+            } catch {
+              /* channel sedang ditutup */
+            }
+          }
+        }
+      }, i * 400);
+    }
+  }
+
   /** Kirim posisi ke semua rider yang tersambung langsung. Paket kecil, tanpa retransmit. */
   sendPosition(pos: Position) {
     const msg = JSON.stringify({ t: 'pos', ...pos });
@@ -97,6 +124,7 @@ export class MeshTransport {
         if (this.failures > 0) this.on.link('online');
         this.failures = 0;
         this.on.members(res.members);
+        this.on.alerts(res.alerts ?? []);
         this.syncMembers(res.members);
         for (const s of res.signals) await this.handleSignal(s);
         this.watchdog();
@@ -232,6 +260,8 @@ export class MeshTransport {
         const m = JSON.parse(e.data);
         if (m.t === 'pos' && typeof m.lat === 'number' && typeof m.lng === 'number') {
           this.on.peerPosition(peer.id, { lat: m.lat, lng: m.lng, heading: m.heading ?? null, speed: m.speed ?? null, at: m.at });
+        } else if (m.t === 'sos' || m.t === 'sos-off' || m.t === 'sos-ack') {
+          this.on.peerMessage(peer.id, m as PeerMessage);
         }
       } catch {
         /* abaikan paket rusak */

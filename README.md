@@ -15,6 +15,7 @@ HP → cPanel (HTTPS polling)    : login, profil, tour, signaling WebRTC, cadang
 - Auto-reconnect: ICE restart saat sinyal hilang, koneksi dibuat ulang kalau gagal, dan polling memakai jeda bertahap saat internet putus.
 - Posisi dikirim langsung ke rider lain tiap ±1 detik, dan disimpan ke server tiap 15 detik (riwayat rute + cadangan).
 - Rute & itinerary: pembuat tour menyusun titik kumpul, tempat singgah, dan tujuan di halaman "Rute & itinerary". Garis rute mengikuti jalan (OSRM), pencarian tempat memakai Photon, dan jam tiba tiap titik dihitung dari waktu berangkat, waktu tempuh (×1,25 untuk rombongan), dan lama berhenti.
+- Tombol SOS di layar ride: pilih masalah (atau terkirim otomatis dalam 10 detik kalau tidak sempat memilih). SOS dikirim lewat tiga jalur: langsung ke HP rider lain (P2P), lewat server dengan kirim ulang sampai berhasil, dan SMS berisi link Google Maps untuk saat internet mati. Rider lain mendapat bunyi, getar, dan peringatan dengan jarak & arah, lalu bisa menekan "Saya ke sana".
 - Di peta ride, kecepatan tiap rider tampil di atas ikonnya. Ketuk ikon (atau nama di daftar) untuk melihat detail: kecepatan, jarak dari kamu, arah, jarak ke titik singgah berikutnya, dan status koneksi.
 
 ## Struktur
@@ -46,7 +47,7 @@ Buka http://localhost:5173. Untuk menguji dua rider di satu laptop, buka tab ked
 ## Deploy ke cPanel
 
 1. **PHP**: di "MultiPHP Manager", pilih PHP 8.1 atau lebih baru. Ekstensi `pdo_mysql` dan `gd` harus aktif.
-2. **Database**: di "MySQL Databases", buat database + user, beri user semua hak akses ke database itu. Lalu import `database/schema.mysql.sql` lewat phpMyAdmin. Kalau database sudah dibuat dari versi sebelum fitur rute, cukup import `database/migrations/002_route.mysql.sql`.
+2. **Database**: di "MySQL Databases", buat database + user, beri user semua hak akses ke database itu. Lalu import `database/schema.mysql.sql` lewat phpMyAdmin. Kalau database sudah dibuat dari versi lama, import file di `database/migrations/` yang belum pernah dijalankan, berurutan: `002_route.mysql.sql` (rute), `003_sos.mysql.sql` (tombol SOS).
 3. **Build frontend** di laptop:
    ```bash
    cd frontend && npm run build

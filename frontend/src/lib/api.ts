@@ -1,4 +1,4 @@
-import type { Member, Signal, Tour, TourRoute, User } from './types';
+import type { Alert, Member, Signal, SosReason, Tour, TourRoute, User } from './types';
 
 export class ApiError extends Error {
   constructor(message: string, public status: number) {
@@ -52,12 +52,15 @@ export const api = {
   leaveTour: (id: number) => request<{ ok: true }>('POST', `/tours/${id}/leave`, {}),
 
   live: (id: number, sid: string) =>
-    request<{ now: number; members: Member[]; signals: Signal[] }>('GET', `/tours/${id}/live?sid=${encodeURIComponent(sid)}`),
+    request<{ now: number; members: Member[]; signals: Signal[]; alerts: Alert[] }>('GET', `/tours/${id}/live?sid=${encodeURIComponent(sid)}`),
   signal: (id: number, to: number, kind: Signal['kind'], payload: object) =>
     request<{ ok: true }>('POST', `/tours/${id}/signal`, { to, kind, payload }),
   position: (id: number, p: { lat: number; lng: number; heading: number | null; speed: number | null }) =>
     request<{ ok: true }>('POST', `/tours/${id}/position`, p),
   route: (id: number) => request<TourRoute>('GET', `/tours/${id}/route`),
   saveRoute: (id: number, data: TourRoute) => request<TourRoute>('POST', `/tours/${id}/route`, data),
+  sos: (id: number, p: { reason: SosReason; lat?: number; lng?: number }) => request<{ alerts: Alert[] }>('POST', `/tours/${id}/sos`, p),
+  sosResolve: (id: number) => request<{ alerts: Alert[] }>('POST', `/tours/${id}/sos/resolve`, {}),
+  sosAck: (id: number, alertId: number) => request<{ alerts: Alert[] }>('POST', `/tours/${id}/sos/${alertId}/ack`, {}),
   ice: () => request<{ iceServers: RTCIceServer[] }>('GET', '/ice'),
 };

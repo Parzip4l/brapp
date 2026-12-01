@@ -7,8 +7,10 @@ import { audioContext, watchSpeaking } from '../lib/audio';
 import { bearing, distance, formatAgo, formatDistance, formatSpeed } from '../lib/geo';
 import { formatClock, formatDay, formatDuration, formatKm, kindLabel } from '../lib/routing';
 import { setThemeLocation, setThemePref, useTheme, type ThemePref } from '../lib/theme';
-import type { Member, Position, Tour, TourRoute } from '../lib/types';
-import { MeshTransport, type LinkState, type PeerState } from '../transport/mesh';
+import { AlertModal, AlertStrip, MySosBanner, SosButton, SosSheet, type AlertView } from '../components/Sos';
+import { playAlarm, smsLink } from '../lib/sos';
+import type { Alert, Member, Position, SosReason, Tour, TourRoute } from '../lib/types';
+import { MeshTransport, type LinkState, type PeerMessage, type PeerState } from '../transport/mesh';
 
 const STALE_AFTER = 60; // detik
 
@@ -156,6 +158,22 @@ function LiveRide({ tour, route, initialMembers, onEnd }: { tour: Tour; route: T
   const [reached, setReached] = useState(-1); // indeks titik rute terakhir yang sudah dilewati
   const [now, setNow] = useState(Date.now() / 1000);
 
+  // --- darurat (SOS) ---
+  type PeerSos = Extract<PeerMessage, { t: 'sos' }>;
+  const [serverAlerts, setServerAlerts] = useState<Alert[]>([]);
+  const [peerSos, setPeerSos] = useState<Record<number, PeerSos>>({});
+  const [peerAcks, setPeerAcks] = useState<number[]>([]); // rider yang membalas SOS saya lewat P2P
+  const [mySos, setMySos] = useState<{ reason: SosReason; delivered: boolean } | null>(null);
+  const [sosSheet, setSosSheet] = useState(false);
+  const [alertOpen, setAlertOpen] = useState<number | null>(null);
+  const [myAcks, setMyAcks] = useState<number[]>([]); // SOS rider lain yang sedang saya datangi
+  const sosRef = useRef(mySos);
+  sosRef.current = mySos;
+  const myPosRef = useRef(myPos);
+  myPosRef.current = myPos;
+  const resolvedAt = useRef(0);
+  const alarmed = useRef(new Set<number>());
+
   const transport = useRef<MeshTransport>();
   const audios = useRef(new Map<number, { el: HTMLAudioElement; stopMeter(): void }>());
 
@@ -174,6 +192,27 @@ function LiveRide({ tour, route, initialMembers, onEnd }: { tour: Tour; route: T
 
     const t = new MeshTransport(tour.id, user.id, {
       members: setMembers,
+      alerts: (list) => {
+        setServerAlerts(list);
+        // SOS dari P2P yang tidak ada di server dan sudah lama: anggap sudah selesai (pesan "aman" mungkin hilang).
+        const onServer = new Set(list.map((a) => a.user_id));
+        setPeerSos((cur) => {
+          const next: Record<number, PeerSos> = {};
+          for (const [id, v] of Object.entries(cur)) {
+            if (onServer.has(Number(id)) || Date.now() / 1000 - v.at < 20) next[Number(id)] = v;
+          }
+          return next;
+        });
+      },
+      peerMessage: (id, m) => {
+        if (m.t === 'sos') setPeerSos((cur) => ({ ...cur, [id]: m }));
+        else if (m.t === 'sos-off')
+          setPeerSos((cur) => {
+            const { [id]: _gone, ...rest } = cur;
+            return rest;
+          });
+        else if (m.t === 'sos-ack' && m.to === user.id) setPeerAcks((cur) => (cur.includes(id) ? cur : [...cur, id]));
+      },
       link: (s) => {
         setLink(s);
         if (s === 'online') toast('Tersambung lagi');
@@ -238,7 +277,8 @@ function LiveRide({ tour, route, initialMembers, onEnd }: { tour: Tour; route: T
         lastSent = nowMs;
         t.sendPosition(pos);
       }
-      if (nowMs - lastPosted > 15000) {
+      // Saat SOS aktif, posisi ke server lebih sering supaya rider lain bisa menemukan walau koneksi langsung putus.
+      if (nowMs - lastPosted > (sosRef.current ? 5000 : 15000)) {
         lastPosted = nowMs;
         void api.position(tour.id, { lat: pos.lat, lng: pos.lng, heading: pos.heading, speed: pos.speed }).catch(() => {});
       }
@@ -325,9 +365,129 @@ function LiveRide({ tour, route, initialMembers, onEnd }: { tour: Tour; route: T
     });
   }, [members, p2pPos, myPos, peerState, speaking, now, user.id]);
 
+  // ---------- SOS: kirim, ulangi, selesai ----------
+
+  const sendSos = useCallback((reason: SosReason) => {
+    setSosSheet(false);
+    setMySos({ reason, delivered: false });
+    const p = myPosRef.current;
+    transport.current?.broadcast({ t: 'sos', reason, lat: p?.lat ?? null, lng: p?.lng ?? null, at: Date.now() / 1000 });
+  }, []);
+
+  // Kirim ke server sampai berhasil (sinyal bisa putus-sambung).
+  useEffect(() => {
+    if (!mySos || mySos.delivered) return;
+    let stop = false;
+    let timer = 0;
+    const attempt = async () => {
+      const p = myPosRef.current;
+      try {
+        const r = await api.sos(tour.id, { reason: mySos.reason, ...(p ? { lat: p.lat, lng: p.lng } : {}) });
+        if (stop) return;
+        setServerAlerts(r.alerts);
+        setMySos((cur) => (cur ? { ...cur, delivered: true } : cur));
+      } catch {
+        if (!stop) timer = window.setTimeout(attempt, 4000);
+      }
+    };
+    void attempt();
+    return () => {
+      stop = true;
+      clearTimeout(timer);
+    };
+  }, [mySos, tour.id]);
+
+  // Selama SOS aktif, ulangi siaran P2P (rider yang baru tersambung ikut menerima).
+  useEffect(() => {
+    if (!mySos) return;
+    const t = setInterval(() => {
+      const p = myPosRef.current;
+      transport.current?.broadcast({ t: 'sos', reason: mySos.reason, lat: p?.lat ?? null, lng: p?.lng ?? null, at: Date.now() / 1000 });
+    }, 10000);
+    return () => clearInterval(t);
+  }, [mySos]);
+
+  // Muat ulang halaman saat SOS masih aktif: pulihkan dari server.
+  useEffect(() => {
+    const mine = serverAlerts.find((a) => a.user_id === user.id);
+    if (mine && !sosRef.current && Date.now() - resolvedAt.current > 15000) setMySos({ reason: mine.reason, delivered: true });
+  }, [serverAlerts, user.id]);
+
+  async function resolveSos() {
+    resolvedAt.current = Date.now();
+    setMySos(null);
+    setPeerAcks([]);
+    transport.current?.broadcast({ t: 'sos-off' });
+    toast('Rombongan diberi tahu kamu sudah aman');
+    for (let i = 0; i < 10; i++) {
+      try {
+        const r = await api.sosResolve(tour.id);
+        setServerAlerts(r.alerts);
+        return;
+      } catch {
+        await new Promise((res) => setTimeout(res, 4000));
+      }
+    }
+  }
+
+  // Gabungkan SOS rider lain dari server & P2P.
+  const otherAlerts: (AlertView & { id?: number })[] = useMemo(() => {
+    const byUser = new Map<number, { id?: number; reason: SosReason; lat: number | null; lng: number | null; at: number; acks: number[] }>();
+    for (const a of serverAlerts) {
+      if (a.user_id !== user.id) byUser.set(a.user_id, { id: a.id, reason: a.reason, lat: a.lat, lng: a.lng, at: a.created_at, acks: a.acks });
+    }
+    for (const [id, p] of Object.entries(peerSos)) {
+      const uid = Number(id);
+      if (!byUser.has(uid)) byUser.set(uid, { reason: p.reason, lat: p.lat, lng: p.lng, at: p.at, acks: [] });
+    }
+    return [...byUser.entries()].map(([uid, a]) => {
+      const rider = riders.find((r) => r.m.id === uid);
+      const pos = rider?.pos ?? (a.lat != null && a.lng != null ? { lat: a.lat, lng: a.lng } : null);
+      const helpers = a.acks.filter((h) => h !== user.id).map((h) => members.find((m) => m.id === h)?.name ?? 'Rider');
+      return {
+        id: a.id,
+        userId: uid,
+        name: rider?.m.name ?? 'Rider',
+        reason: a.reason,
+        distance: pos && myPos ? formatDistance(distance(myPos, pos)) : null,
+        direction: pos && myPos ? compass(bearing(myPos, pos)) : null,
+        ago: formatAgo(a.at, now),
+        acked: myAcks.includes(uid) || a.acks.includes(user.id),
+        helpers,
+      };
+    });
+  }, [serverAlerts, peerSos, riders, members, myPos, now, myAcks, user.id]);
+
+  // SOS baru: bunyi + getar + jendela peringatan.
+  useEffect(() => {
+    const ids = new Set(otherAlerts.map((a) => a.userId));
+    for (const a of otherAlerts) {
+      if (!alarmed.current.has(a.userId)) {
+        alarmed.current.add(a.userId);
+        playAlarm();
+        setAlertOpen(a.userId);
+      }
+    }
+    for (const id of [...alarmed.current]) if (!ids.has(id)) alarmed.current.delete(id);
+    if (alertOpen != null && !ids.has(alertOpen)) setAlertOpen(null);
+  }, [otherAlerts, alertOpen]);
+
+  function goHelp(a: (typeof otherAlerts)[number]) {
+    setMyAcks((cur) => (cur.includes(a.userId) ? cur : [...cur, a.userId]));
+    transport.current?.broadcast({ t: 'sos-ack', to: a.userId });
+    if (a.id) void api.sosAck(tour.id, a.id).then((r) => setServerAlerts(r.alerts)).catch(() => {});
+    setAlertOpen(null);
+    select(a.userId);
+  }
+
+  const mine = serverAlerts.find((a) => a.user_id === user.id);
+  const myHelpers = [...new Set([...(mine?.acks ?? []), ...peerAcks])].map((h) => members.find((m) => m.id === h)?.name ?? 'Rider');
+  const sosUsers = new Set([...otherAlerts.map((a) => a.userId), ...(mySos ? [user.id] : [])]);
+  const openAlert = otherAlerts.find((a) => a.userId === alertOpen) ?? null;
+
   const pins: RiderPin[] = riders
     .filter((r) => r.pos)
-    .map((r) => ({ member: r.m, pos: r.pos!, isMe: r.isMe, stale: r.stale, speaking: r.speaking }));
+    .map((r) => ({ member: r.m, pos: r.pos!, isMe: r.isMe, stale: r.stale, speaking: r.speaking, sos: sosUsers.has(r.m.id) }));
 
   // Titik singgah berikutnya: proyeksikan posisi saya ke garis rute, lalu ambil titik pertama di depan.
   // Kalau garis rute tidak ada, pakai titik yang belum pernah didekati (radius 300 m).
@@ -378,8 +538,33 @@ function LiveRide({ tour, route, initialMembers, onEnd }: { tour: Tour; route: T
         onSelect={select}
       />
 
-      {selectedRider && (
-        <RiderCard rider={selectedRider} me={myPos} nextStop={nextStop} now={now} onClose={() => select(null)} />
+      <div className="ride-overlays">
+        {mySos && (
+          <MySosBanner
+            reason={mySos.reason}
+            delivered={mySos.delivered}
+            helpers={myHelpers}
+            smsHref={smsLink(user.name, mySos.reason, myPos?.lat ?? null, myPos?.lng ?? null)}
+            onResolve={resolveSos}
+          />
+        )}
+        <AlertStrip alerts={otherAlerts.filter((a) => a.userId !== alertOpen)} onShow={(id) => select(id)} />
+        {selectedRider && (
+          <RiderCard rider={selectedRider} me={myPos} nextStop={nextStop} now={now} onClose={() => select(null)} />
+        )}
+      </div>
+
+      {sosSheet && <SosSheet onSend={sendSos} onCancel={() => setSosSheet(false)} />}
+      {openAlert && (
+        <AlertModal
+          alert={openAlert}
+          onGo={() => goHelp(openAlert)}
+          onShow={() => {
+            setAlertOpen(null);
+            select(openAlert.userId);
+          }}
+          onClose={() => setAlertOpen(null)}
+        />
       )}
 
       <div className="ride-top">
@@ -391,6 +576,7 @@ function LiveRide({ tour, route, initialMembers, onEnd }: { tour: Tour; route: T
             {link === 'online' ? `Kode ${tour.invite_code}` : 'Internet terputus, menyambung ulang…'}
           </span>
         </div>
+        <SosButton active={!!mySos} onOpen={() => (mySos ? undefined : setSosSheet(true))} />
       </div>
 
       <aside className={`sheet ${sheetOpen ? '' : 'is-collapsed'}`} aria-label="Rombongan dan intercom">
@@ -464,7 +650,11 @@ function LiveRide({ tour, route, initialMembers, onEnd }: { tour: Tour; route: T
                 <span className="rider-name">
                   {r.isMe ? 'Kamu' : r.m.name} <Plate text={r.m.plate} />
                 </span>
-                <span className="rider-sub">{riderStatus(r.state, r.pos, now)}</span>
+                {sosUsers.has(r.m.id) ? (
+                  <span className="rider-sub sos-text">SOS, butuh bantuan</span>
+                ) : (
+                  <span className="rider-sub">{riderStatus(r.state, r.pos, now)}</span>
+                )}
               </span>
               <span className="rider-dist">
                 {r.isMe ? '' : r.dist != null ? formatDistance(r.dist) : '–'}

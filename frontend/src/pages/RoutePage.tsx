@@ -1,5 +1,5 @@
 import maplibregl from 'maplibre-gl';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../App';
 import { api } from '../lib/api';
 import { mapStyle, setRouteLine, stopMarkerEl, switchMapTheme, whenReady } from '../lib/mapRoute';
@@ -38,6 +38,8 @@ export function RoutePage({ tourId }: { tourId: number }) {
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [active, setActive] = useState<string | null>(null);
+  const [fullMap, setFullMap] = useState(false);
+  const toggleFullMap = useCallback(() => setFullMap((f) => !f), []);
 
   const editable = !!tour?.is_owner;
 
@@ -147,8 +149,19 @@ export function RoutePage({ tourId }: { tourId: number }) {
   if (!tour) return <div className="boot" aria-busy="true" />;
 
   return (
-    <div className="planner">
-      <PlannerMap stops={stops} line={line} editable={editable} active={active} onAdd={addStop} onMove={(key, lat, lng) => patch(key, { lat, lng })} onPick={setActive} />
+    <div className={`planner ${fullMap ? 'is-full-map' : ''}`}>
+      <PlannerMap
+        stops={stops}
+        line={line}
+        editable={editable}
+        active={active}
+        full={fullMap}
+        summary={stops.length ? `${stops.length} titik${line ? `, ${formatKm(line.distance)}, ${formatDuration(line.duration)}` : ''}` : 'Belum ada titik'}
+        onToggleFull={toggleFullMap}
+        onAdd={addStop}
+        onMove={(key, lat, lng) => patch(key, { lat, lng })}
+        onPick={setActive}
+      />
 
       <section className="planner-panel">
         <header className="planner-head">
@@ -314,6 +327,9 @@ function PlannerMap({
   line,
   editable,
   active,
+  full,
+  summary,
+  onToggleFull,
   onAdd,
   onMove,
   onPick,
@@ -322,6 +338,9 @@ function PlannerMap({
   line: RouteLine | null;
   editable: boolean;
   active: string | null;
+  full: boolean;
+  summary: string;
+  onToggleFull(): void;
   onAdd(lat: number, lng: number): void;
   onMove(key: string, lat: number, lng: number): void;
   onPick(key: string): void;
@@ -335,6 +354,8 @@ function PlannerMap({
   const lineRef = useRef(line);
   lineRef.current = line;
   const handlers = useRef({ onAdd, onMove, onPick });
+  const stopsRef = useRef(stops);
+  stopsRef.current = stops;
   handlers.current = { onAdd, onMove, onPick };
 
   useEffect(() => {
@@ -402,10 +423,51 @@ function PlannerMap({
     }
   }, [stops, active, editable]);
 
+  // Ukuran peta berubah saat masuk/keluar layar penuh: minta MapLibre menggambar ulang.
+  useEffect(() => {
+    const m = map.current;
+    if (!m) return;
+    const t = setTimeout(() => {
+      m.resize();
+      // Tampilkan seluruh rute setiap kali ukuran peta berubah.
+      const pts = stopsRef.current;
+      if (pts.length > 1) {
+        const b = new maplibregl.LngLatBounds();
+        pts.forEach((p) => b.extend([p.lng, p.lat]));
+        m.fitBounds(b, { padding: { top: 80, bottom: 120, left: 40, right: 40 }, maxZoom: 14, duration: 400 });
+      }
+    }, 50);
+    document.body.style.overflow = full ? 'hidden' : '';
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && full && onToggleFull();
+    addEventListener('keydown', onKey);
+    return () => {
+      clearTimeout(t);
+      document.body.style.overflow = '';
+      removeEventListener('keydown', onKey);
+    };
+  }, [full, onToggleFull]);
+
   return (
     <div className="planner-map">
       <div ref={box} className="map" />
+      <button type="button" className="btn btn-float map-full-toggle" onClick={onToggleFull} aria-pressed={full}>
+        <FullIcon exit={full} />
+        {full ? 'Kembali' : 'Layar penuh'}
+      </button>
+      {full && <p className="map-summary">{summary}</p>}
       {editable && <p className="map-hint">Ketuk peta untuk menambah titik. Geser penanda untuk memindahkan.</p>}
     </div>
+  );
+}
+
+function FullIcon({ exit }: { exit: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      {exit ? (
+        <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />
+      ) : (
+        <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+      )}
+    </svg>
   );
 }

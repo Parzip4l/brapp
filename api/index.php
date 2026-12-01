@@ -8,6 +8,7 @@ require __DIR__ . '/routes/profile.php';
 require __DIR__ . '/routes/tours.php';
 require __DIR__ . '/routes/live.php';
 require __DIR__ . '/routes/route.php';
+require __DIR__ . '/routes/sos.php';
 
 $method = $_SERVER['REQUEST_METHOD'];
 $uri    = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
@@ -31,6 +32,9 @@ $routes = [
     ['POST',  '#^/tours/(\d+)/position$#',   'live_position'],
     ['GET',   '#^/tours/(\d+)/route$#',      'route_get'],
     ['POST',  '#^/tours/(\d+)/route$#',      'route_save'],
+    ['POST',  '#^/tours/(\d+)/sos$#',        'sos_send'],
+    ['POST',  '#^/tours/(\d+)/sos/resolve$#','sos_resolve'],
+    ['POST',  '#^/tours/(\d+)/sos/(\d+)/ack$#', 'sos_ack'],
     ['GET',   '#^/ice$#',                    'live_ice'],
 ];
 

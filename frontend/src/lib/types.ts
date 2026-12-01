@@ -64,6 +64,19 @@ export interface TourRoute {
   route: RouteLine | null;
 }
 
+export type SosReason = 'help' | 'flat' | 'breakdown' | 'crash' | 'fuel' | 'lost' | 'other';
+
+export interface Alert {
+  id: number;
+  user_id: number;
+  reason: SosReason;
+  note: string;
+  lat: number | null;
+  lng: number | null;
+  acks: number[]; // rider yang sedang menuju lokasi
+  created_at: number;
+}
+
 export interface Signal {
   from: number;
   kind: 'offer' | 'answer' | 'restart' | 'bye';

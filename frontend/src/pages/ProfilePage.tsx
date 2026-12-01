@@ -70,7 +70,14 @@ export function ProfilePage() {
         <aside className="garage" aria-label="Pratinjau di peta">
           <div className="garage-road" />
           <div className="garage-bike">
-            <Bike user={preview} size={96} glyphOnly />
+            {user.icon_url ? (
+              <span className="garage-photo-wrap">
+                <span className="garage-arrow" aria-hidden="true" />
+                <img className="garage-photo" src={user.icon_url} alt="Ikon motor kamu" />
+              </span>
+            ) : (
+              <Bike user={preview} size={96} glyphOnly />
+            )}
           </div>
           <div className="garage-caption">
             <strong>{name || 'Tanpa nama'}</strong>
