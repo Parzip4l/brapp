@@ -169,6 +169,8 @@ function LiveRide({ tour, route, initialMembers, onEnd }: { tour: Tour; route: T
     let lastSent = 0;
     let lastPosted = 0;
     let prev: Position | null = null;
+    let lastFix: { lat: number; lng: number; t: number } | null = null;
+    let estSpeed: number | null = null;
 
     const t = new MeshTransport(tour.id, user.id, {
       members: setMembers,
@@ -206,7 +208,25 @@ function LiveRide({ tour, route, initialMembers, onEnd }: { tour: Tour; route: T
       if (c.heading != null && !Number.isNaN(c.heading) && (c.speed ?? 0) > 1) heading = c.heading;
       else if (prev && distance(prev, { lat: c.latitude, lng: c.longitude }) > 8) heading = bearing(prev, { lat: c.latitude, lng: c.longitude });
 
-      const pos: Position = { lat: c.latitude, lng: c.longitude, heading, speed: c.speed, at: nowMs / 1000 };
+      // Sebagian HP/browser tidak mengirim kecepatan: hitung sendiri dari perpindahan posisi.
+      let speed = c.speed != null && !Number.isNaN(c.speed) ? c.speed : null;
+      if (speed == null && lastFix) {
+        const dt = (nowMs - lastFix.t) / 1000;
+        if (dt >= 1) {
+          const d = distance(lastFix, { lat: c.latitude, lng: c.longitude });
+          const v = d < Math.max(3, (c.accuracy ?? 10) * 0.5) ? 0 : d / dt; // abaikan goyangan GPS saat diam
+          estSpeed = estSpeed == null ? v : estSpeed * 0.5 + v * 0.5;
+          lastFix = { lat: c.latitude, lng: c.longitude, t: nowMs };
+        }
+        speed = estSpeed;
+      } else if (!lastFix) {
+        lastFix = { lat: c.latitude, lng: c.longitude, t: nowMs };
+        speed = speed ?? 0;
+      } else if (speed != null) {
+        lastFix = { lat: c.latitude, lng: c.longitude, t: nowMs };
+      }
+
+      const pos: Position = { lat: c.latitude, lng: c.longitude, heading, speed, at: nowMs / 1000 };
       const moved = prev ? distance(prev, pos) : Infinity;
       if (!prev || moved > 4 || heading !== prev.heading) prev = pos;
       setMyPos(pos);
@@ -335,6 +355,8 @@ function LiveRide({ tour, route, initialMembers, onEnd }: { tour: Tour; route: T
   function select(id: number | null) {
     setSelected(id);
     setCamera(id == null ? 'free' : 'rider');
+    // Di HP, lipat panel bawah supaya rider yang dipilih tidak terjepit antara kartu dan panel.
+    if (id != null && window.innerWidth < 900) setSheetOpen(false);
   }
 
   const sorted = [...riders].sort((a, b) => (a.isMe ? -1 : b.isMe ? 1 : (a.dist ?? 1e9) - (b.dist ?? 1e9)));

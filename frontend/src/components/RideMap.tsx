@@ -161,7 +161,7 @@ export function RideMap({ pins, camera, focusId, route, nextStopIndex, onUserPan
           el.append(img);
           rotor.innerHTML = '<span class="pin-arrow"></span>';
         } else {
-          rotor.innerHTML = bikeSvg(p.member.bike_type, p.member.bike_color, 26);
+          rotor.innerHTML = bikeSvg(p.member.bike_type, p.member.bike_color, 36);
         }
         el.prepend(rotor);
 
