@@ -129,6 +129,29 @@ function public_user(array $u): array
     ];
 }
 
+/** ID acak tour (dipakai di URL) → ID internal. Tour yang tidak ada dianggap tidak ditemukan. */
+function tour_internal_id(string $publicId): int
+{
+    $id = q('SELECT id FROM tours WHERE public_id = ?', [$publicId])->fetchColumn();
+    if ($id === false) {
+        fail('Tour tidak ditemukan atau kamu belum bergabung.', 404);
+    }
+    return (int)$id;
+}
+
+function new_public_id(): string
+{
+    // 12 karakter dari 32 simbol ≈ 60 bit acak: mustahil ditebak, tetap pendek untuk URL.
+    $alphabet = 'abcdefghijkmnpqrstuvwxyz23456789';
+    do {
+        $id = '';
+        for ($i = 0; $i < 12; $i++) {
+            $id .= $alphabet[random_int(0, 31)];
+        }
+    } while (q('SELECT 1 FROM tours WHERE public_id = ?', [$id])->fetchColumn());
+    return $id;
+}
+
 function find_user(int $id): array
 {
     $u = q('SELECT * FROM users WHERE id = ?', [$id])->fetch();

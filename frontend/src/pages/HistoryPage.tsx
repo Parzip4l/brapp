@@ -10,7 +10,7 @@ import { reasonLabel } from '../lib/sos';
 import { useTheme } from '../lib/theme';
 import type { HistoryDetail, RiderResult } from '../lib/types';
 
-export function HistoryPage({ tourId }: { tourId: number }) {
+export function HistoryPage({ tourId }: { tourId: string }) {
   const [data, setData] = useState<HistoryDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [focus, setFocus] = useState<number | null>(null);

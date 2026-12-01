@@ -7,6 +7,7 @@ import { ProfilePage } from './pages/ProfilePage';
 import { RidePage } from './pages/RidePage';
 import { RoutePage } from './pages/RoutePage';
 import { HistoryPage } from './pages/HistoryPage';
+import { JoinPage } from './pages/JoinPage';
 
 // ---------- sesi & notifikasi ----------
 
@@ -57,15 +58,19 @@ export function App() {
   }
 
   let page: JSX.Element;
+  const join = path.match(/^\/gabung\/([A-Za-z0-9]{4,8})$/);
   if (!user) {
-    page = <AuthPage onSignedIn={setUser} />;
+    // Dari QR/link undangan: login atau daftar dulu, lalu JoinPage otomatis menggabungkan.
+    page = <AuthPage key={join?.[1] ?? 'auth'} onSignedIn={setUser} invite={join?.[1]} />;
+  } else if (join) {
+    page = <JoinPage code={join[1].toUpperCase()} />;
   } else {
-    const ride = path.match(/^\/tour\/(\d+)$/);
-    const route = path.match(/^\/tour\/(\d+)\/rute$/);
-    const history = path.match(/^\/riwayat\/(\d+)$/);
-    if (history) page = <HistoryPage key={history[1]} tourId={Number(history[1])} />;
-    else if (route) page = <RoutePage key={route[1]} tourId={Number(route[1])} />;
-    else if (ride) page = <RidePage key={ride[1]} tourId={Number(ride[1])} />;
+    const ride = path.match(/^\/tour\/([a-z0-9]+)$/);
+    const route = path.match(/^\/tour\/([a-z0-9]+)\/rute$/);
+    const history = path.match(/^\/riwayat\/([a-z0-9]+)$/);
+    if (history) page = <HistoryPage key={history[1]} tourId={history[1]} />;
+    else if (route) page = <RoutePage key={route[1]} tourId={route[1]} />;
+    else if (ride) page = <RidePage key={ride[1]} tourId={ride[1]} />;
     else if (path === '/profil') page = <ProfilePage />;
     else page = <HomePage />;
   }

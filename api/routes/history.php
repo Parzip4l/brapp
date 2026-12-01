@@ -69,7 +69,7 @@ function history_list(): never
     )->fetchAll();
 
     json_out(['tours' => array_map(fn($t) => [
-        'id'       => (int)$t['id'],
+        'id'       => $t['public_id'],
         'name'     => $t['name'],
         'ended_at' => (int)$t['ended_at'],
         'started'  => $t['first_at'] !== null ? (int)$t['first_at'] : ($t['depart_at'] !== null ? (int)$t['depart_at'] : (int)$t['created_at']),

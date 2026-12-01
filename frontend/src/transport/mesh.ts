@@ -1,5 +1,5 @@
 import { api } from '../lib/api';
-import type { Alert, Member, Position, Signal } from '../lib/types';
+import type { Alert, Member, Position, Signal, TourId } from '../lib/types';
 
 // Lapisan transport peer-to-peer (mesh) untuk rombongan kecil (≤6 rider).
 // Suara dan GPS berjalan langsung antar-HP lewat WebRTC.
@@ -57,7 +57,7 @@ export class MeshTransport {
   private wake: (() => void) | null = null;
   private stream: MediaStream | null = null;
 
-  constructor(private tourId: number, private myId: number, private on: TransportEvents) {}
+  constructor(private tourId: TourId, private myId: number, private on: TransportEvents) {}
 
   async start(localStream: MediaStream | null) {
     this.stream = localStream;

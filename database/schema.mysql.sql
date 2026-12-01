@@ -19,6 +19,7 @@ CREATE TABLE users (
 
 CREATE TABLE tours (
   id          INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  public_id   VARCHAR(16)  NOT NULL UNIQUE,
   name        VARCHAR(80)  NOT NULL,
   invite_code VARCHAR(8)   NOT NULL UNIQUE,
   owner_id    INT UNSIGNED NOT NULL,

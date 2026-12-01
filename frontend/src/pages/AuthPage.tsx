@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { api } from '../lib/api';
 import { bikeSvg } from '../lib/bikes';
 import type { User } from '../lib/types';
@@ -11,8 +11,23 @@ const CONVOY = [
   { type: 'matic', color: '#2E9E58' },
 ] as const;
 
-export function AuthPage({ onSignedIn }: { onSignedIn(u: User): void }) {
-  const [mode, setMode] = useState<Mode>('login');
+export function AuthPage({ onSignedIn, invite }: { onSignedIn(u: User): void; invite?: string }) {
+  // Dari QR undangan, kebanyakan orang belum punya akun: buka tab Daftar lebih dulu.
+  const [mode, setMode] = useState<Mode>(invite ? 'register' : 'login');
+  const [invitation, setInvitation] = useState<{ name: string; problem: string | null } | null>(null);
+
+  useEffect(() => {
+    if (!invite) return;
+    api
+      .invite(invite)
+      .then((r) =>
+        setInvitation({
+          name: r.name,
+          problem: r.ended ? 'Tour ini sudah selesai.' : r.full ? 'Tour ini sudah penuh.' : null,
+        }),
+      )
+      .catch((e) => setInvitation({ name: '', problem: e.message }));
+  }, [invite]);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -51,6 +66,19 @@ export function AuthPage({ onSignedIn }: { onSignedIn(u: User): void }) {
       <section className="auth-panel">
         <div className="auth-inner">
           <img className="auth-badge" src="/logo-badge.png" alt="Brendy App" width="480" height="552" />
+          {invite && invitation && (
+            <div className={`invite-banner ${invitation.problem ? 'is-problem' : ''}`} role="status">
+              {invitation.problem ? (
+                <span>{invitation.problem}</span>
+              ) : (
+                <>
+                  <span>Kamu diundang ke</span>
+                  <strong>{invitation.name}</strong>
+                  <span>{mode === 'register' ? 'Buat akun dulu, setelah itu langsung bergabung.' : 'Masuk, setelah itu langsung bergabung.'}</span>
+                </>
+              )}
+            </div>
+          )}
           <h1 className="auth-title">{mode === 'login' ? 'Touring bareng, tetap terhubung.' : 'Gabung ke rombongan.'}</h1>
           <p className="auth-lead">Ngobrol lewat intercom, lihat posisi semua anggota di peta, dan ikuti rute yang sama sampai tujuan.</p>
 

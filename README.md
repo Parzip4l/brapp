@@ -48,7 +48,7 @@ Buka http://localhost:5173. Untuk menguji dua rider di satu laptop, buka tab ked
 ## Deploy ke cPanel
 
 1. **PHP**: di "MultiPHP Manager", pilih PHP 8.1 atau lebih baru. Ekstensi `pdo_mysql` dan `gd` harus aktif.
-2. **Database**: di "MySQL Databases", buat database + user, beri user semua hak akses ke database itu. Lalu import `database/schema.mysql.sql` lewat phpMyAdmin. Kalau database sudah dibuat dari versi lama, import file di `database/migrations/` yang belum pernah dijalankan, berurutan: `002_route.mysql.sql` (rute), `003_sos.mysql.sql` (tombol SOS), `004_history.mysql.sql` (riwayat touring).
+2. **Database**: di "MySQL Databases", buat database + user, beri user semua hak akses ke database itu. Lalu import `database/schema.mysql.sql` lewat phpMyAdmin. Kalau database sudah dibuat dari versi lama, import file di `database/migrations/` yang belum pernah dijalankan, berurutan: `002_route.mysql.sql` (rute), `003_sos.mysql.sql` (tombol SOS), `004_history.mysql.sql` (riwayat touring), `005_public_id.mysql.sql` (ID acak di URL tour).
 3. **Build frontend** di laptop:
    ```bash
    cd frontend && npm run build

@@ -25,8 +25,11 @@ export interface Member extends User {
   position: Position | null;
 }
 
+/** ID acak tour (dipakai di URL), bukan angka urut. */
+export type TourId = string;
+
 export interface Tour {
-  id: number;
+  id: TourId;
   name: string;
   invite_code: string;
   is_owner: boolean;
@@ -40,7 +43,7 @@ export interface Tour {
 }
 
 export interface HistoryItem {
-  id: number;
+  id: TourId;
   name: string;
   ended_at: number;
   started: number;

@@ -26,19 +26,20 @@ $routes = [
     ['GET',   '#^/tours$#',                  'tours_list'],
     ['POST',  '#^/tours$#',                  'tours_create'],
     ['POST',  '#^/tours/join$#',             'tours_join'],
-    ['GET',   '#^/tours/(\d+)$#',            'tours_show'],
-    ['POST',  '#^/tours/(\d+)/leave$#',      'tours_leave'],
-    ['GET',   '#^/tours/(\d+)/live$#',       'live_poll'],
-    ['POST',  '#^/tours/(\d+)/signal$#',     'live_signal'],
-    ['POST',  '#^/tours/(\d+)/position$#',   'live_position'],
-    ['GET',   '#^/tours/(\d+)/route$#',      'route_get'],
-    ['POST',  '#^/tours/(\d+)/route$#',      'route_save'],
-    ['POST',  '#^/tours/(\d+)/sos$#',        'sos_send'],
-    ['POST',  '#^/tours/(\d+)/sos/resolve$#','sos_resolve'],
-    ['POST',  '#^/tours/(\d+)/sos/(\d+)/ack$#', 'sos_ack'],
-    ['POST',  '#^/tours/(\d+)/finish$#',     'tours_finish'],
+    ['GET',   '#^/tours/{tour}$#',            'tours_show'],
+    ['POST',  '#^/tours/{tour}/leave$#',      'tours_leave'],
+    ['GET',   '#^/tours/{tour}/live$#',       'live_poll'],
+    ['POST',  '#^/tours/{tour}/signal$#',     'live_signal'],
+    ['POST',  '#^/tours/{tour}/position$#',   'live_position'],
+    ['GET',   '#^/tours/{tour}/route$#',      'route_get'],
+    ['POST',  '#^/tours/{tour}/route$#',      'route_save'],
+    ['POST',  '#^/tours/{tour}/sos$#',        'sos_send'],
+    ['POST',  '#^/tours/{tour}/sos/resolve$#','sos_resolve'],
+    ['POST',  '#^/tours/{tour}/sos/(\d+)/ack$#', 'sos_ack'],
+    ['POST',  '#^/tours/{tour}/finish$#',     'tours_finish'],
     ['GET',   '#^/history$#',                'history_list'],
-    ['GET',   '#^/history/(\d+)$#',          'history_show'],
+    ['GET',   '#^/history/{tour}$#',          'history_show'],
+    ['GET',   '#^/invite/([A-Za-z0-9]{4,8})$#', 'invite_info'],
     ['GET',   '#^/ice$#',                    'live_ice'],
 ];
 
@@ -52,8 +53,12 @@ try {
     start_session();
 
     foreach ($routes as [$m, $pattern, $handler]) {
+        $isTour  = str_contains($pattern, '{tour}');
+        $pattern = str_replace('{tour}', '([a-z0-9]{1,16})', $pattern);
         if ($m === $method && preg_match($pattern, $path, $match)) {
-            $args = array_map('intval', array_slice($match, 1));
+            $args = array_slice($match, 1);
+            // ID tour di URL adalah ID acak; ubah ke ID internal. ID lain tetap angka.
+            $args = array_map(fn($a, $i) => $isTour && $i === 0 ? tour_internal_id($a) : (ctype_digit($a) ? (int)$a : $a), $args, array_keys($args));
             $handler(...$args);
         }
     }

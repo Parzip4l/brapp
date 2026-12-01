@@ -7,6 +7,8 @@ import { audioContext, watchSpeaking } from '../lib/audio';
 import { bearing, distance, formatAgo, formatDistance, formatSpeed } from '../lib/geo';
 import { formatClock, formatDay, formatDuration, formatKm, kindLabel } from '../lib/routing';
 import { setThemeLocation, setThemePref, useTheme, type ThemePref } from '../lib/theme';
+import { InviteQr } from '../components/InviteQr';
+import { inviteLink } from '../lib/invite';
 import { AlertModal, AlertStrip, MySosBanner, SosButton, SosSheet, type AlertView } from '../components/Sos';
 import { playAlarm, smsLink } from '../lib/sos';
 import type { Alert, Member, Position, SosReason, Tour, TourRoute } from '../lib/types';
@@ -14,7 +16,7 @@ import { MeshTransport, type LinkState, type PeerMessage, type PeerState } from 
 
 const STALE_AFTER = 60; // detik
 
-export function RidePage({ tourId }: { tourId: number }) {
+export function RidePage({ tourId }: { tourId: string }) {
   const [tour, setTour] = useState<Tour | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -68,14 +70,17 @@ export function RidePage({ tourId }: { tourId: number }) {
 
 function Lobby({ tour, route, members, onStart }: { tour: Tour; route: TourRoute | null; members: Member[]; onStart(): void }) {
   const { user, toast } = useApp();
+  const [showQr, setShowQr] = useState(false);
 
   async function share() {
-    const text = `Gabung tour "${tour.name}" di Brendy App. Kode: ${tour.invite_code}`;
+    // Link undangan: dibuka → login/daftar → langsung bergabung. Kode tetap disertakan untuk diketik manual.
+    const link = inviteLink(tour.invite_code);
+    const text = `Gabung tour "${tour.name}" di Brendy App. Buka link ini, atau masukkan kode ${tour.invite_code}.`;
     try {
-      if (navigator.share) await navigator.share({ title: 'Brendy App', text, url: location.origin });
+      if (navigator.share) await navigator.share({ title: 'Brendy App', text, url: link });
       else {
-        await navigator.clipboard.writeText(`${text}\n${location.origin}`);
-        toast('Kode undangan disalin');
+        await navigator.clipboard.writeText(`${text}\n${link}`);
+        toast('Link undangan disalin');
       }
     } catch {
       /* dibatalkan pengguna */
@@ -100,7 +105,13 @@ function Lobby({ tour, route, members, onStart }: { tour: Tour; route: TourRoute
             <span className="field-label">Kode undangan</span>
             <span className="invite-code">{tour.invite_code}</span>
           </div>
-          <button className="btn btn-secondary" onClick={share}>Bagikan kode</button>
+          <div className="invite-actions">
+            <button className="btn btn-primary" onClick={() => setShowQr(true)}>
+              <QrIcon /> Tampilkan QR
+            </button>
+            <button className="btn btn-secondary" onClick={share}>Bagikan link</button>
+          </div>
+          {showQr && <InviteQr tour={tour} onClose={() => setShowQr(false)} />}
         </section>
 
         <RouteSummary tour={tour} route={route} />
@@ -924,4 +935,15 @@ function FinishTourButton({ tour }: { tour: Tour }) {
     }
   }
   return <button className="btn btn-secondary" onClick={finish}>Selesaikan tour</button>;
+}
+
+function QrIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="3" width="7" height="7" rx="1" />
+      <rect x="14" y="3" width="7" height="7" rx="1" />
+      <rect x="3" y="14" width="7" height="7" rx="1" />
+      <path d="M14 14h3v3M21 14v.01M17 21h4v-4M14 18v3" />
+    </svg>
+  );
 }

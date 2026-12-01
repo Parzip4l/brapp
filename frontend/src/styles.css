@@ -940,3 +940,24 @@ img { display: block; }
   .history-facts { grid-template-columns: repeat(2, 1fr); }
   .result-stats { grid-column: 2 / span 2; grid-template-columns: repeat(2, 1fr); }
 }
+
+/* ---------- undangan: QR & link ---------- */
+
+.invite-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.invite-actions .btn { gap: 8px; }
+.qr-dialog { justify-items: stretch; }
+.qr-box {
+  justify-self: center; width: min(78vw, 300px); aspect-ratio: 1; padding: 0;
+  background: #fff; border-radius: 12px; border: 1px solid var(--line); overflow: hidden;
+}
+.qr-box svg { display: block; width: 100%; height: 100%; }
+.qr-code-line { display: grid; justify-items: center; gap: 6px; color: var(--muted); font-size: 14px; }
+.qr-code-line .invite-code { font-size: 26px; color: var(--ink); }
+.invite-banner {
+  display: grid; gap: 2px; margin-bottom: 20px; padding: 12px 14px;
+  background: var(--marking-soft); border-left: 4px solid var(--marking); border-radius: 0 var(--r) var(--r) 0;
+  font-size: 15px;
+}
+.invite-banner strong { font: 700 20px/1.2 var(--font-sign); }
+.invite-banner.is-problem { background: var(--sos-soft); border-left-color: var(--sos); }
+.join-badge { height: 120px; margin: 0 auto 8px; }

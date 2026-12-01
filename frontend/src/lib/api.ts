@@ -1,4 +1,4 @@
-import type { Alert, HistoryDetail, HistoryItem, Member, Signal, SosReason, Tour, TourRoute, User } from './types';
+import type { Alert, HistoryDetail, HistoryItem, Member, Signal, SosReason, Tour, TourId, TourRoute, User } from './types';
 
 export class ApiError extends Error {
   constructor(message: string, public status: number) {
@@ -47,23 +47,24 @@ export const api = {
 
   tours: () => request<{ tours: Tour[] }>('GET', '/tours'),
   createTour: (name: string) => request<{ tour: Tour }>('POST', '/tours', { name }),
+  invite: (code: string) => request<{ name: string; member_count: number; full: boolean; ended: boolean }>('GET', `/invite/${encodeURIComponent(code)}`),
   joinTour: (code: string) => request<{ tour: Tour }>('POST', '/tours/join', { code }),
-  tour: (id: number) => request<{ tour: Tour; members: Member[] }>('GET', `/tours/${id}`),
-  leaveTour: (id: number) => request<{ ok: true }>('POST', `/tours/${id}/leave`, {}),
+  tour: (id: TourId) => request<{ tour: Tour; members: Member[] }>('GET', `/tours/${id}`),
+  leaveTour: (id: TourId) => request<{ ok: true }>('POST', `/tours/${id}/leave`, {}),
 
-  live: (id: number, sid: string) =>
+  live: (id: TourId, sid: string) =>
     request<{ now: number; members: Member[]; signals: Signal[]; alerts: Alert[]; ended?: boolean }>('GET', `/tours/${id}/live?sid=${encodeURIComponent(sid)}`),
-  signal: (id: number, to: number, kind: Signal['kind'], payload: object) =>
+  signal: (id: TourId, to: number, kind: Signal['kind'], payload: object) =>
     request<{ ok: true }>('POST', `/tours/${id}/signal`, { to, kind, payload }),
-  position: (id: number, p: { lat: number; lng: number; heading: number | null; speed: number | null }) =>
+  position: (id: TourId, p: { lat: number; lng: number; heading: number | null; speed: number | null }) =>
     request<{ ok: true }>('POST', `/tours/${id}/position`, p),
-  route: (id: number) => request<TourRoute>('GET', `/tours/${id}/route`),
-  saveRoute: (id: number, data: TourRoute) => request<TourRoute>('POST', `/tours/${id}/route`, data),
-  sos: (id: number, p: { reason: SosReason; lat?: number; lng?: number }) => request<{ alerts: Alert[] }>('POST', `/tours/${id}/sos`, p),
-  sosResolve: (id: number) => request<{ alerts: Alert[] }>('POST', `/tours/${id}/sos/resolve`, {}),
-  sosAck: (id: number, alertId: number) => request<{ alerts: Alert[] }>('POST', `/tours/${id}/sos/${alertId}/ack`, {}),
-  finishTour: (id: number) => request<{ tour: Tour }>('POST', `/tours/${id}/finish`, {}),
+  route: (id: TourId) => request<TourRoute>('GET', `/tours/${id}/route`),
+  saveRoute: (id: TourId, data: TourRoute) => request<TourRoute>('POST', `/tours/${id}/route`, data),
+  sos: (id: TourId, p: { reason: SosReason; lat?: number; lng?: number }) => request<{ alerts: Alert[] }>('POST', `/tours/${id}/sos`, p),
+  sosResolve: (id: TourId) => request<{ alerts: Alert[] }>('POST', `/tours/${id}/sos/resolve`, {}),
+  sosAck: (id: TourId, alertId: number) => request<{ alerts: Alert[] }>('POST', `/tours/${id}/sos/${alertId}/ack`, {}),
+  finishTour: (id: TourId) => request<{ tour: Tour }>('POST', `/tours/${id}/finish`, {}),
   history: () => request<{ tours: HistoryItem[] }>('GET', '/history'),
-  historyDetail: (id: number) => request<HistoryDetail>('GET', `/history/${id}`),
+  historyDetail: (id: TourId) => request<HistoryDetail>('GET', `/history/${id}`),
   ice: () => request<{ iceServers: RTCIceServer[] }>('GET', '/ice'),
 };

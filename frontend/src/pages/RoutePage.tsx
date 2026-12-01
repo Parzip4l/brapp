@@ -26,7 +26,7 @@ type Draft = Stop & { key: string };
 let keySeq = 0;
 const newKey = () => `s${++keySeq}`;
 
-export function RoutePage({ tourId }: { tourId: number }) {
+export function RoutePage({ tourId }: { tourId: string }) {
   const { toast } = useApp();
   const [tour, setTour] = useState<Tour | null>(null);
   const [stops, setStops] = useState<Draft[]>([]);

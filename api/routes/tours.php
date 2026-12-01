@@ -32,7 +32,7 @@ function tour_summary(array $t, int $uid): array
     $count  = q('SELECT COUNT(*) FROM tour_members WHERE tour_id = ?', [$t['id']])->fetchColumn();
     $online = q('SELECT COUNT(*) FROM tour_members WHERE tour_id = ? AND last_seen >= ?', [$t['id'], $window])->fetchColumn();
     return [
-        'id'           => (int)$t['id'],
+        'id'           => $t['public_id'],
         'name'         => $t['name'],
         'invite_code'  => $t['invite_code'],
         'is_owner'     => (int)$t['owner_id'] === $uid,
@@ -63,7 +63,7 @@ function tours_create(): never
     $name = str_in(body(), 'name', 80);
     $now  = time();
 
-    q('INSERT INTO tours (name, invite_code, owner_id, created_at) VALUES (?, ?, ?, ?)', [$name, invite_code(), $uid, $now]);
+    q('INSERT INTO tours (public_id, name, invite_code, owner_id, created_at) VALUES (?, ?, ?, ?, ?)', [new_public_id(), $name, invite_code(), $uid, $now]);
     $id = (int)db()->lastInsertId();
     q('INSERT INTO tour_members (tour_id, user_id, joined_at) VALUES (?, ?, ?)', [$id, $uid, $now]);
 
@@ -94,6 +94,26 @@ function tours_join(): never
         q('INSERT INTO tour_members (tour_id, user_id, joined_at) VALUES (?, ?, ?)', [$tour['id'], $uid, time()]);
     }
     json_out(['tour' => tour_summary($tour, $uid)]);
+}
+
+/**
+ * Info singkat undangan untuk halaman scan QR / link undangan. Tanpa login, jadi hanya
+ * memberi nama tour & jumlah anggota (tidak ada data rider, posisi, atau rute).
+ */
+function invite_info(string $code): never
+{
+    $code = strtoupper($code);
+    $tour = q('SELECT id, name, ended_at FROM tours WHERE invite_code = ?', [$code])->fetch();
+    if (!$tour) {
+        fail('Kode undangan tidak ditemukan. Minta QR atau kode baru ke ketua rombongan.', 404);
+    }
+    $count = (int)q('SELECT COUNT(*) FROM tour_members WHERE tour_id = ?', [$tour['id']])->fetchColumn();
+    json_out([
+        'name'         => $tour['name'],
+        'member_count' => $count,
+        'full'         => $count >= (int)config('max_members', 6),
+        'ended'        => $tour['ended_at'] !== null,
+    ]);
 }
 
 function tours_show(int $tourId): never
