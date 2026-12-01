@@ -19,7 +19,7 @@ HP → cPanel (PHP 8.1+ & MySQL) : login, profil, tour, rute, SOS, riwayat, sign
 
 - Tidak ada Node.js di server. Signaling memakai short polling ke PHP: 1 detik saat menyambung, 4 detik saat idle.
 - Rider dengan user ID lebih kecil selalu menjadi pihak yang membuat offer (tidak ada tabrakan offer). Non-trickle ICE.
-- Layanan gratis: peta OpenFreeMap (`positron` untuk siang, `dark` untuk malam), rute OSRM demo server, pencarian tempat Photon, STUN Google/Cloudflare. TURN opsional lewat `config.php`.
+- Layanan gratis: peta OpenFreeMap (`positron` untuk siang, `dark` untuk malam), rute Valhalla publik (motor, tanpa tol), pencarian tempat Photon, STUN Google/Cloudflare. TURN opsional lewat `config.php`.
 
 ## Struktur
 
@@ -32,7 +32,7 @@ frontend/            Vite + React 18 + TypeScript + MapLibre
   src/transport/mesh.ts   inti P2P: koneksi, auto-reconnect, broadcast SOS, polling
   src/pages/              AuthPage, HomePage, ProfilePage, RidePage (lobi + ride), RoutePage, HistoryPage, JoinPage
   src/components/         RideMap, Bike, Header, Sos, InviteQr
-  src/lib/                api, types, geo, bikes (SVG motor), routing (OSRM/Photon/itinerary), theme (siang/malam),
+  src/lib/                api, types, geo, bikes (SVG motor), routing (Valhalla/Photon/itinerary), theme (siang/malam),
                           sos, audio, mapRoute, invite
   dist/                   HASIL BUILD IKUT DI-COMMIT (cPanel tidak bisa build)
 database/schema.*.sql     skema lengkap (mysql untuk cPanel, sqlite untuk lokal)
@@ -83,7 +83,7 @@ Belum dipastikan. Minta pemilik mengecek bahwa `003_sos`, `004_history`, dan `00
 - Web app berhenti kirim GPS saat layar dikunci, terutama di iOS. Solusi jangka panjang: bungkus dengan Capacitor.
 - Mesh P2P maksimal sekitar 6 rider. Untuk rombongan besar, ganti `transport/mesh.ts` dengan LiveKit (SFU).
 - TURN belum dikonfigurasi di server. Kalau ada rider yang tidak bisa saling dengar di data seluler, isi `ice_servers` di `api/config.php`.
-- OSRM demo server hanya untuk pemakaian ringan.
+- Server Valhalla publik hanya untuk pemakaian ringan.
 - Belum ada rate limit login (hanya jeda 0,4 detik), belum ada lupa password, dan belum ada hapus/edit akun.
 - Getar SOS tidak didukung di Safari iOS.
 - Suara asli belum pernah dites di dua HP sungguhan. Prioritas berikutnya: uji intercom dan GPS di lapangan.

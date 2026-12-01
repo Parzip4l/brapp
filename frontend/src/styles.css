@@ -271,6 +271,19 @@ img { display: block; }
 .home { max-width: 1080px; margin: 0 auto; padding: 12px 16px calc(40px + var(--safe-bottom)); }
 .home-intro { margin: 12px 0 28px; display: grid; gap: 8px; }
 .home-intro p { max-width: 52ch; }
+
+/* ---------- pasang ke layar utama ---------- */
+.install-card {
+  display: flex; gap: 14px; align-items: flex-start;
+  background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--marking);
+  border-radius: var(--r-lg); padding: 16px; margin: -12px 0 24px;
+}
+.install-icon { width: 52px; height: 52px; flex: none; border-radius: 12px; }
+.install-body { display: grid; gap: 6px; min-width: 0; }
+.install-title { font: 700 19px/1.2 var(--font-sign); margin: 0; }
+.install-text { font-size: 15px; color: var(--muted); margin: 0; }
+.install-share { vertical-align: -3px; color: var(--ink); }
+.install-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
 .home-grid { display: grid; gap: 28px; }
 .home-actions { display: grid; gap: 16px; align-content: start; }
 
@@ -565,6 +578,11 @@ img { display: block; }
 .facts div { min-width: 0; }
 .facts dt { font-size: 13px; color: var(--muted); }
 .facts dd { margin: 0; font: 700 19px/1.2 var(--font-sign); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.estimate-note {
+  margin: 4px 0 0; padding: 10px 12px; font-size: 13px; line-height: 1.45; color: var(--muted);
+  background: var(--marking-soft); border-left: 3px solid var(--marking); border-radius: 0 var(--r) var(--r) 0;
+}
+.estimate-note strong { color: var(--ink); }
 .hint { font-size: 14px; color: var(--muted); }
 
 .place-search { position: relative; }

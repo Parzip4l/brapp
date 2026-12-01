@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 // Rute & itinerary tour. Semua anggota bisa melihat, hanya pembuat tour yang bisa mengubah.
-// Garis rute dihitung di browser (OSRM) lalu disimpan di sini, jadi tiap rider tidak perlu menghitung ulang.
+// Garis rute dihitung di browser (Valhalla) lalu disimpan di sini, jadi tiap rider tidak perlu menghitung ulang.
 
 const STOP_KINDS = ['start', 'rest', 'fuel', 'food', 'photo', 'hotel', 'other', 'finish'];
 const MAX_STOPS = 30;

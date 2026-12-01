@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { navigate, useApp } from '../App';
 import { Header } from '../components/Header';
+import { InstallPrompt } from '../components/InstallPrompt';
 import { api } from '../lib/api';
 import { formatClock, formatDay, formatDuration, formatKm } from '../lib/routing';
 import type { HistoryItem, Tour } from '../lib/types';
@@ -27,6 +28,8 @@ export function HomePage() {
           <h1 className="page-title">Halo, {user.name}</h1>
           <p className="muted">Buat tour lalu bagikan kodenya, atau masukkan kode dari ketua rombongan.</p>
         </div>
+
+        <InstallPrompt />
 
         <div className="home-grid">
           <div className="home-actions">

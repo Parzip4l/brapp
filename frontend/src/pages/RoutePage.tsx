@@ -180,10 +180,16 @@ export function RoutePage({ tourId }: { tourId: string }) {
           </label>
           <dl className="facts">
             <div><dt>Jarak</dt><dd>{line ? formatKm(line.distance) : '–'}</dd></div>
-            <div><dt>Di jalan</dt><dd>{line ? formatDuration(line.duration) : '–'}</dd></div>
+            <div><dt>Di jalan</dt><dd>{line ? `±${formatDuration(line.duration)}` : '–'}</dd></div>
             <div><dt>Berhenti</dt><dd>{totalStay ? formatDuration(totalStay) : '–'}</dd></div>
-            <div><dt>Tiba</dt><dd>{arriveAt ? formatClock(arriveAt) : '–'}</dd></div>
+            <div><dt>Tiba</dt><dd>{arriveAt ? `±${formatClock(arriveAt)}` : '–'}</dd></div>
           </dl>
+          {line && (
+            <p className="estimate-note">
+              <strong>Estimasi.</strong> Waktu tempuh dan jam tiba dihitung dari rute motor tanpa tol dan lama berhenti di tiap titik.
+              Kondisi nyata bisa berbeda karena macet, cuaca, perbaikan jalan, dan kecepatan rombongan.
+            </p>
+          )}
           {routing === 'busy' && <p className="hint">Menghitung rute jalan…</p>}
           {routing === 'error' && <p className="form-error">{routeError}</p>}
         </div>
@@ -208,8 +214,8 @@ export function RoutePage({ tourId }: { tourId: string }) {
                   <div className="stop-body">
                     <div className="stop-times">
                       <span className="stop-kind">{kindLabel(s.kind)}</span>
-                      {times[i].arrive != null && <span>tiba {formatClock(times[i].arrive!)}</span>}
-                      {times[i].leave != null && <span>{i === 0 ? 'berangkat' : 'lanjut'} {formatClock(times[i].leave!)}</span>}
+                      {times[i].arrive != null && <span>tiba ±{formatClock(times[i].arrive!)}</span>}
+                      {times[i].leave != null && <span>{i === 0 ? 'berangkat ' : 'lanjut ±'}{formatClock(times[i].leave!)}</span>}
                     </div>
                     {editable ? (
                       <>

@@ -39,4 +39,10 @@ DirectoryIndex index.html index.php
   <FilesMatch "\.(js|css)$">
     Header set Cache-Control "public, max-age=31536000, immutable"
   </FilesMatch>
+  # Service worker & manifest harus selalu dicek ulang supaya update aplikasi terpasang.
+  <FilesMatch "^(sw\.js|manifest\.webmanifest)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
 </IfModule>
+
+AddType application/manifest+json .webmanifest

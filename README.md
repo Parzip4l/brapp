@@ -14,7 +14,7 @@ HP → cPanel (HTTPS polling)    : login, profil, tour, signaling WebRTC, cadang
 - Rider dengan ID lebih kecil selalu memulai koneksi, jadi tidak ada tabrakan offer.
 - Auto-reconnect: ICE restart saat sinyal hilang, koneksi dibuat ulang kalau gagal, dan polling memakai jeda bertahap saat internet putus.
 - Posisi dikirim langsung ke rider lain tiap ±1 detik, dan disimpan ke server tiap 15 detik (riwayat rute + cadangan).
-- Rute & itinerary: pembuat tour menyusun titik kumpul, tempat singgah, dan tujuan di halaman "Rute & itinerary". Garis rute mengikuti jalan (OSRM), pencarian tempat memakai Photon, dan jam tiba tiap titik dihitung dari waktu berangkat, waktu tempuh (×1,25 untuk rombongan), dan lama berhenti.
+- Rute & itinerary: pembuat tour menyusun titik kumpul, tempat singgah, dan tujuan di halaman "Rute & itinerary". Garis rute mengikuti jalan khusus motor tanpa tol (Valhalla), pencarian tempat memakai Photon, dan jam tiba tiap titik dihitung dari waktu berangkat, waktu tempuh rute tersebut, dan lama berhenti.
 - Tombol SOS di layar ride: pilih masalah (atau terkirim otomatis dalam 10 detik kalau tidak sempat memilih). SOS dikirim lewat tiga jalur: langsung ke HP rider lain (P2P), lewat server dengan kirim ulang sampai berhasil, dan SMS berisi link Google Maps untuk saat internet mati. Rider lain mendapat bunyi, getar, dan peringatan dengan jarak & arah, lalu bisa menekan "Saya ke sana".
 - Selesai & riwayat: pembuat tour menekan "Selesai" lalu "Selesaikan tour untuk semua" (atau tombol di halaman tour). Posisi mentah tiap rider diringkas sekali (jarak, waktu bergerak, kecepatan rata-rata & maksimum), jejaknya disederhanakan, lalu posisi mentah dihapus supaya database tetap kecil. Riwayat tampil di beranda dengan peta jejak tiap rider dan catatan SOS.
 - Di peta ride, kecepatan tiap rider tampil di atas ikonnya. Ketuk ikon (atau nama di daftar) untuk melihat detail: kecepatan, jarak dari kamu, arah, jarak ke titik singgah berikutnya, dan status koneksi.
@@ -80,5 +80,5 @@ Langkah:
 
 - Aplikasi web berhenti mengirim GPS dan bisa kehilangan suara saat layar dikunci atau browser ditutup (terutama di iPhone). Biarkan aplikasi terbuka; layar dijaga menyala otomatis lewat Wake Lock API. Untuk berjalan di background, PWA ini bisa dibungkus Capacitor menjadi aplikasi native.
 - Mode peer-to-peer cocok untuk rombongan kecil. Untuk lebih dari 6 rider, ganti `frontend/src/transport/mesh.ts` dengan transport berbasis LiveKit (SFU).
-- Perhitungan rute memakai server demo OSRM publik (gratis, untuk pemakaian ringan). Kalau pemakaian sudah besar, ganti `OSRM_URL` di `frontend/src/lib/routing.ts` ke OpenRouteService atau server OSRM sendiri.
+- Perhitungan rute memakai server Valhalla publik FOSSGIS (profil motor, hindari tol; gratis, untuk pemakaian ringan). Kalau pemakaian sudah besar, ganti `VALHALLA_URL` di `frontend/src/lib/routing.ts` ke server Valhalla sendiri.
 - Belum ada pembatasan percobaan login (rate limit) selain jeda 0,4 detik per percobaan gagal.

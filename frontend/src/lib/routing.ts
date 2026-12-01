@@ -1,14 +1,38 @@
 import type { RouteLine, Stop, StopKind } from './types';
 
 // Layanan gratis tanpa API key:
-// - OSRM demo server untuk menghitung rute jalan (dipanggil hanya saat pembuat tour mengedit rute).
+// - Valhalla (server publik FOSSGIS) untuk menghitung rute jalan khusus motor, tanpa tol
+//   (motor tidak boleh masuk tol). Dipanggil hanya saat pembuat tour mengedit rute.
 // - Photon (Komoot) untuk mencari nama tempat.
-// Untuk pemakaian besar, ganti OSRM_URL ke server OSRM/Valhalla sendiri atau OpenRouteService.
-const OSRM_URL = 'https://router.project-osrm.org/route/v1/driving';
+// Untuk pemakaian besar, ganti VALHALLA_URL ke server Valhalla sendiri.
+const VALHALLA_URL = 'https://valhalla1.openstreetmap.de/route';
 const PHOTON_URL = 'https://photon.komoot.io';
 
-/** Rombongan motor lebih lambat dari estimasi mobil: lampu merah, saling tunggu, jalan beriringan. */
-export const GROUP_PACE = 1.25;
+/** Decode polyline Valhalla (presisi 6) menjadi [lng, lat]. */
+function decodePolyline(str: string, precision = 6): [number, number][] {
+  const factor = 10 ** precision;
+  const out: [number, number][] = [];
+  let index = 0;
+  let lat = 0;
+  let lng = 0;
+  while (index < str.length) {
+    for (const which of [0, 1]) {
+      let result = 0;
+      let shift = 0;
+      let b: number;
+      do {
+        b = str.charCodeAt(index++) - 63;
+        result |= (b & 0x1f) << shift;
+        shift += 5;
+      } while (b >= 0x20);
+      const delta = result & 1 ? ~(result >> 1) : result >> 1;
+      if (which === 0) lat += delta;
+      else lng += delta;
+    }
+    out.push([lng / factor, lat / factor]);
+  }
+  return out;
+}
 
 export const STOP_KINDS: { id: StopKind; label: string; stay: number }[] = [
   { id: 'rest', label: 'Istirahat', stay: 15 },
@@ -36,24 +60,46 @@ export function normalizeKinds(stops: Stop[]): Stop[] {
 }
 
 export async function fetchRoute(stops: Stop[], signal?: AbortSignal): Promise<{ line: RouteLine; legs: { distance: number; duration: number }[] }> {
-  const path = stops.map((s) => `${s.lng.toFixed(6)},${s.lat.toFixed(6)}`).join(';');
-  const res = await fetch(`${OSRM_URL}/${path}?overview=full&geometries=geojson&steps=false`, { signal });
+  const body = {
+    locations: stops.map((s) => ({ lat: +s.lat.toFixed(6), lon: +s.lng.toFixed(6), type: 'break' })),
+    costing: 'motorcycle',
+    // Motor dilarang masuk jalan tol, jadi rute & waktu tempuh dihitung lewat jalan non-tol.
+    costing_options: { motorcycle: { use_tolls: 0 } },
+    units: 'kilometers',
+    directions_type: 'none',
+  };
+  const res = await fetch(VALHALLA_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    signal,
+  });
   const data = await res.json();
-  if (data.code !== 'Ok' || !data.routes?.length) {
+  const trip = data.trip;
+  if (!res.ok || !trip?.legs?.length) {
     throw new Error('Rute jalan tidak ditemukan. Geser titik lebih dekat ke jalan.');
   }
-  const r = data.routes[0];
-  let coords: [number, number][] = r.geometry.coordinates;
+  type VLeg = { shape: string; summary: { length: number; time: number } };
+  const vlegs: VLeg[] = trip.legs;
+  const r = {
+    distance: trip.summary.length * 1000,
+    duration: trip.summary.time,
+    legs: vlegs.map((l) => ({ distance: l.summary.length * 1000, duration: l.summary.time })),
+  };
+  let coords: [number, number][] = vlegs.flatMap((l, i) => {
+    const pts = decodePolyline(l.shape);
+    return i === 0 ? pts : pts.slice(1);
+  });
   // Jaga ukuran data tetap kecil untuk disimpan di hosting.
   if (coords.length > 6000) {
     const step = Math.ceil(coords.length / 6000);
     coords = coords.filter((_, i) => i % step === 0 || i === coords.length - 1);
   }
   return {
-    line: { coords, distance: Math.round(r.distance), duration: Math.round(r.duration * GROUP_PACE) },
-    legs: r.legs.map((l: { distance: number; duration: number }) => ({
+    line: { coords, distance: Math.round(r.distance), duration: Math.round(r.duration) },
+    legs: r.legs.map((l) => ({
       distance: Math.round(l.distance),
-      duration: Math.round(l.duration * GROUP_PACE),
+      duration: Math.round(l.duration),
     })),
   };
 }

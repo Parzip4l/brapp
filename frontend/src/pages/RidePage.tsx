@@ -864,7 +864,7 @@ function RouteSummary({ tour, route }: { tour: Tour; route: TourRoute | null }) 
           <strong>{last.name}</strong>
         </p>
         <p className="muted">
-          {route?.route ? `${formatKm(route.route.distance)}, sekitar ${formatDuration(route.route.duration)} di jalan` : 'Jarak belum dihitung'}
+          {route?.route ? `${formatKm(route.route.distance)}, sekitar ${formatDuration(route.route.duration)} di jalan (estimasi)` : 'Jarak belum dihitung'}
           {middle > 0 ? `, ${middle} tempat singgah` : ''}
           {route?.depart_at ? `. Berangkat ${formatDay(route.depart_at)} ${formatClock(route.depart_at)}.` : '.'}
         </p>
