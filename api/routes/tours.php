@@ -86,11 +86,6 @@ function tours_join(): never
         fail('Tour ini sudah selesai. Minta kode tour baru ke ketua rombongan.', 409);
     }
     if (!$already) {
-        $count = (int)q('SELECT COUNT(*) FROM tour_members WHERE tour_id = ?', [$tour['id']])->fetchColumn();
-        $max   = (int)config('max_members', 6);
-        if ($count >= $max) {
-            fail("Tour ini sudah penuh ({$max} rider).", 409);
-        }
         q('INSERT INTO tour_members (tour_id, user_id, joined_at) VALUES (?, ?, ?)', [$tour['id'], $uid, time()]);
     }
     json_out(['tour' => tour_summary($tour, $uid)]);
@@ -111,7 +106,7 @@ function invite_info(string $code): never
     json_out([
         'name'         => $tour['name'],
         'member_count' => $count,
-        'full'         => $count >= (int)config('max_members', 6),
+        'full'         => false,
         'ended'        => $tour['ended_at'] !== null,
     ]);
 }

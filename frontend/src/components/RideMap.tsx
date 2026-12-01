@@ -25,7 +25,7 @@ interface Anim {
   key: string;
 }
 
-export type CameraMode = 'follow' | 'fit' | 'free' | 'rider';
+export type CameraMode = 'follow' | 'fit' | 'free' | 'rider' | 'nav';
 
 interface Props {
   pins: RiderPin[];
@@ -212,7 +212,7 @@ export function RideMap({ pins, camera, focusId, route, nextStopIndex, onUserPan
   // Kamera: ikuti saya, ikuti rider terpilih, atau tampilkan seluruh rombongan.
   useEffect(() => {
     const m = map.current;
-    if (!m || camera === 'free') return;
+    if (!m || camera === 'free' || camera === 'nav') return;
     const apply = () => {
       const ps = pinsRef.current;
       if (!ps.length) return;
@@ -229,17 +229,77 @@ export function RideMap({ pins, camera, focusId, route, nextStopIndex, onUserPan
       if (camera === 'follow' || camera === 'rider') {
         const target = camera === 'rider' ? ps.find((p) => p.member.id === focusId) : ps.find((p) => p.isMe) ?? ps[0];
         if (!target) return;
-        m.easeTo({ center: [target.pos.lng, target.pos.lat], zoom: Math.max(m.getZoom(), 15), padding, duration: 800 });
+        m.easeTo({ center: [target.pos.lng, target.pos.lat], zoom: Math.max(m.getZoom(), 15), bearing: 0, pitch: 0, padding, duration: 800 });
       } else {
         const b = new maplibregl.LngLatBounds();
         ps.forEach((p) => b.extend([p.pos.lng, p.pos.lat]));
-        m.fitBounds(b, { padding, maxZoom: 16, duration: 800 });
+        // bearing & pitch 0: kembali ke utara-di-atas setelah keluar dari mode navigasi.
+        m.fitBounds(b, { padding, maxZoom: 16, bearing: 0, pitch: 0, duration: 800 });
       }
     };
     apply();
     const timer = setInterval(apply, 2500);
     return () => clearInterval(timer);
   }, [camera, focusId, pins.length]);
+
+  // Mode navigasi: peta berputar mengikuti arah motor (heading-up), sedikit miring,
+  // posisi saya di bagian bawah layar supaya jalan di depan terlihat lebih jauh.
+  const me = pins.find((p) => p.isMe);
+  const navZoom = useRef(16.5);
+  const applyNavRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    const m = map.current;
+    if (!m) return;
+    const onZoom = (e: { originalEvent?: Event }) => {
+      if (e.originalEvent) navZoom.current = m.getZoom();
+    };
+    m.on('zoomend', onZoom);
+    return () => {
+      m.off('zoomend', onZoom);
+    };
+  }, []);
+  useEffect(() => {
+    const apply = () => {
+      const m = map.current;
+      if (!m || camera !== 'nav' || !me) return;
+      const side = document.querySelector('.nav-side')?.getBoundingClientRect();
+      const bottom = document.querySelector('.nav-bottom')?.getBoundingClientRect();
+      const h = window.innerHeight;
+      const padding = {
+        top: Math.round(h * 0.42),
+        bottom: bottom ? Math.max(40, Math.round(h - bottom.top + 16)) : 40,
+        left: 16,
+        right: side ? Math.round(window.innerWidth - side.left + 8) : 16,
+      };
+      // Tinggi layar kecil (landscape): kurangi ruang atas supaya titik saya tidak terlalu ke bawah.
+      if (padding.top + padding.bottom > h - 80) padding.top = Math.max(0, h - 80 - padding.bottom);
+      m.easeTo({
+        center: [me.pos.lng, me.pos.lat],
+        bearing: me.pos.heading ?? m.getBearing(),
+        pitch: 50,
+        zoom: navZoom.current,
+        padding,
+        duration: 1000,
+        easing: (t) => t,
+      });
+    };
+    applyNavRef.current = apply;
+    apply();
+  }, [camera, me?.pos.lat, me?.pos.lng, me?.pos.heading]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Rotasi layar (portrait ↔ landscape): ukur ulang peta & posisikan ulang kamera.
+  useEffect(() => {
+    const onResize = () => {
+      map.current?.resize();
+      requestAnimationFrame(() => applyNavRef.current());
+    };
+    addEventListener('resize', onResize);
+    addEventListener('orientationchange', onResize);
+    return () => {
+      removeEventListener('resize', onResize);
+      removeEventListener('orientationchange', onResize);
+    };
+  }, []);
 
   return <div ref={box} className="map" />;
 }

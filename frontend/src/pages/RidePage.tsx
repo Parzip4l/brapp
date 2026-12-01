@@ -8,10 +8,11 @@ import { bearing, distance, formatAgo, formatDistance, formatSpeed } from '../li
 import { formatClock, formatDay, formatDuration, formatKm, kindLabel } from '../lib/routing';
 import { setThemeLocation, setThemePref, useTheme, type ThemePref } from '../lib/theme';
 import { InviteQr } from '../components/InviteQr';
+import { formatRp, TourDues } from '../components/TourDues';
 import { inviteLink } from '../lib/invite';
 import { AlertModal, AlertStrip, MySosBanner, SosButton, SosSheet, type AlertView } from '../components/Sos';
 import { playAlarm, smsLink } from '../lib/sos';
-import type { Alert, Member, Position, SosReason, Tour, TourRoute } from '../lib/types';
+import type { Alert, Member, Position, SosReason, Tour, TourDue, TourRoute } from '../lib/types';
 import { MeshTransport, type LinkState, type PeerMessage, type PeerState } from '../transport/mesh';
 
 const STALE_AFTER = 60; // detik
@@ -22,6 +23,7 @@ export function RidePage({ tourId }: { tourId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [live, setLive] = useState(false);
   const [route, setRoute] = useState<TourRoute | null>(null);
+  const [dues, setDues] = useState<TourDue[]>([]);
 
   useEffect(() => {
     api.route(tourId).then(setRoute).catch(() => setRoute(null));
@@ -30,7 +32,7 @@ export function RidePage({ tourId }: { tourId: string }) {
   // Data awal + polling ringan selama di lobi.
   useEffect(() => {
     let stop = false;
-    const load = () =>
+    const load = () => {
       api
         .tour(tourId)
         .then((r) => {
@@ -41,6 +43,11 @@ export function RidePage({ tourId }: { tourId: string }) {
           setMembers(r.members);
         })
         .catch((e) => !stop && setError(e.message));
+      api
+        .dues(tourId)
+        .then((r) => !stop && setDues(r.dues))
+        .catch(() => {});
+    };
     void load();
     const t = setInterval(() => !live && load(), 5000);
     return () => {
@@ -62,15 +69,42 @@ export function RidePage({ tourId }: { tourId: string }) {
   return live ? (
     <LiveRide tour={tour} route={route} initialMembers={members} onEnd={() => setLive(false)} />
   ) : (
-    <Lobby tour={tour} route={route} members={members} onStart={() => setLive(true)} />
+    <Lobby tour={tour} route={route} members={members} dues={dues} onDuesChange={setDues} onStart={() => setLive(true)} />
   );
 }
 
 // ---------------- Lobi ----------------
 
-function Lobby({ tour, route, members, onStart }: { tour: Tour; route: TourRoute | null; members: Member[]; onStart(): void }) {
+function Lobby({
+  tour,
+  route,
+  members,
+  dues,
+  onDuesChange,
+  onStart,
+}: {
+  tour: Tour;
+  route: TourRoute | null;
+  members: Member[];
+  dues: TourDue[];
+  onDuesChange(next: TourDue[]): void;
+  onStart(): void;
+}) {
   const { user, toast } = useApp();
   const [showQr, setShowQr] = useState(false);
+  const [tab, setTab] = useState<'info' | 'members' | 'dues'>('info');
+
+  const onlineCount = members.filter((m) => m.online).length;
+  const myUnpaidTotal = dues.reduce((sum, d) => {
+    const st = d.payments.find((p) => p.user_id === user.id)?.status ?? 'unpaid';
+    return st === 'unpaid' ? sum + d.amount : sum;
+  }, 0);
+  const pendingVerify = tour.is_owner
+    ? dues.reduce((sum, d) => sum + d.payments.filter((p) => p.status === 'claimed').length, 0)
+    : 0;
+  const duesAlertCount = tour.is_owner
+    ? pendingVerify
+    : dues.filter((d) => (d.payments.find((p) => p.user_id === user.id)?.status ?? 'unpaid') === 'unpaid').length;
 
   async function share() {
     // Link undangan: dibuka → login/daftar → langsung bergabung. Kode tetap disertakan untuk diketik manual.
@@ -98,56 +132,113 @@ function Lobby({ tour, route, members, onStart }: { tour: Tour; route: TourRoute
     <div className="page">
       <main className="lobby">
         <a className="back-link" href="#/">Beranda</a>
-        <h1 className="page-title">{tour.name}</h1>
 
-        <section className="invite">
-          <div>
-            <span className="field-label">Kode undangan</span>
-            <span className="invite-code">{tour.invite_code}</span>
+        <header className="lobby-hero">
+          <div className="lobby-hero-top">
+            <h1 className="page-title">{tour.name}</h1>
+            <button className="btn btn-primary" onClick={onStart}>Mulai ride</button>
           </div>
-          <div className="invite-actions">
-            <button className="btn btn-primary" onClick={() => setShowQr(true)}>
-              <QrIcon /> Tampilkan QR
-            </button>
-            <button className="btn btn-secondary" onClick={share}>Bagikan link</button>
+          <div className="invite-inline">
+            <span className="invite-inline-code">
+              <span className="muted">Kode</span>
+              <strong>{tour.invite_code}</strong>
+            </span>
+            <div className="invite-inline-actions">
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowQr(true)}>
+                <QrIcon /> QR
+              </button>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={share}>Bagikan</button>
+            </div>
           </div>
           {showQr && <InviteQr tour={tour} onClose={() => setShowQr(false)} />}
-        </section>
+        </header>
 
-        <RouteSummary tour={tour} route={route} />
+        <nav className="lobby-tabs" role="tablist" aria-label="Bagian detail tour">
+          <button type="button" role="tab" aria-selected={tab === 'info'} onClick={() => setTab('info')}>
+            Ringkasan
+          </button>
+          <button type="button" role="tab" aria-selected={tab === 'members'} onClick={() => setTab('members')}>
+            Rombongan <span className="tab-count">{members.length}</span>
+          </button>
+          <button type="button" role="tab" aria-selected={tab === 'dues'} onClick={() => setTab('dues')}>
+            Iuran
+            {duesAlertCount > 0 ? (
+              <span className="tab-count is-alert">{duesAlertCount}</span>
+            ) : dues.length > 0 ? (
+              <span className="tab-count">{dues.length}</span>
+            ) : null}
+          </button>
+        </nav>
 
-        <section>
-          <h2 className="section-title">Rombongan ({members.length}/6)</h2>
-          <ul className="roster roster-static">
-            {members.map((m) => (
-              <li key={m.id} className="rider">
-                <span className="rider-bike"><Bike user={m} size={20} /></span>
-                <span className="rider-main">
-                  <span className="rider-name">{m.id === user.id ? `${m.name} (kamu)` : m.name}</span>
-                  <span className="rider-sub">{m.bike_name || 'Motor belum diisi'}</span>
+        {tab === 'info' && (
+          <div className="lobby-panel" role="tabpanel">
+            {!tour.is_owner && myUnpaidTotal > 0 && (
+              <button type="button" className="due-shortcut" onClick={() => setTab('dues')}>
+                <span>
+                  <strong>Tagihan iuran {formatRp(myUnpaidTotal)}</strong>
+                  <span>Ketuk untuk lihat detail & konfirmasi bayar</span>
                 </span>
-                <span className={`status ${m.online ? 'status-on' : 'status-off'}`}>
-                  {m.online ? 'Sedang jalan' : 'Belum mulai'}
+                <span aria-hidden="true">›</span>
+              </button>
+            )}
+            {tour.is_owner && pendingVerify > 0 && (
+              <button type="button" className="due-shortcut" onClick={() => setTab('dues')}>
+                <span>
+                  <strong>{pendingVerify} pembayaran menunggu verifikasi</strong>
+                  <span>Ketuk untuk cek dan verifikasi iuran</span>
                 </span>
-              </li>
-            ))}
-          </ul>
-        </section>
+                <span aria-hidden="true">›</span>
+              </button>
+            )}
 
-        <section className="checklist">
-          <h2 className="section-title">Sebelum berangkat</h2>
-          <ul>
-            <li>Pasang HP di holder dan sambungkan headset atau intercom helm lewat Bluetooth.</li>
-            <li>Izinkan mikrofon dan lokasi saat diminta browser.</li>
-            <li>Biarkan aplikasi tetap terbuka. Layar dijaga tetap menyala selama ride.</li>
-          </ul>
-        </section>
+            <RouteSummary tour={tour} route={route} />
 
-        <div className="form-actions">
-          <button className="btn btn-primary btn-lg" onClick={onStart}>Mulai ride</button>
-          {tour.is_owner && <FinishTourButton tour={tour} />}
-          <button className="btn btn-quiet" onClick={leave}>Keluar dari tour</button>
-        </div>
+            <details className="checklist-box">
+              <summary>Persiapan sebelum berangkat</summary>
+              <div className="checklist">
+                <ul>
+                  <li>Pasang HP di holder dan sambungkan headset atau intercom helm lewat Bluetooth.</li>
+                  <li>Izinkan mikrofon dan lokasi saat diminta browser.</li>
+                  <li>Biarkan aplikasi tetap terbuka. Layar dijaga tetap menyala selama ride.</li>
+                </ul>
+              </div>
+            </details>
+
+            <div className="lobby-foot-actions">
+              {tour.is_owner && <FinishTourButton tour={tour} />}
+              <button className="btn btn-quiet btn-sm" onClick={leave}>Keluar dari tour</button>
+            </div>
+          </div>
+        )}
+
+        {tab === 'members' && (
+          <section className="lobby-panel" role="tabpanel">
+            <div className="dues-head">
+              <h2 className="section-title">Rombongan ({members.length} rider)</h2>
+              {onlineCount > 0 && <span className="live-dot">{onlineCount} sedang jalan</span>}
+            </div>
+            <ul className="roster roster-static">
+              {members.map((m) => (
+                <li key={m.id} className="rider">
+                  <span className="rider-bike"><Bike user={m} size={20} /></span>
+                  <span className="rider-main">
+                    <span className="rider-name">{m.id === user.id ? `${m.name} (kamu)` : m.name}</span>
+                    <span className="rider-sub">{m.bike_name || 'Motor belum diisi'}</span>
+                  </span>
+                  <span className={`status ${m.online ? 'status-on' : 'status-off'}`}>
+                    {m.online ? 'Sedang jalan' : 'Belum mulai'}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {tab === 'dues' && (
+          <div className="lobby-panel" role="tabpanel">
+            <TourDues tour={tour} members={members} dues={dues} onChange={onDuesChange} />
+          </div>
+        )}
       </main>
     </div>
   );
@@ -169,6 +260,7 @@ function LiveRide({ tour, route, initialMembers, onEnd }: { tour: Tour; route: T
   const [camera, setCamera] = useState<CameraMode>('follow');
   const [selected, setSelected] = useState<number | null>(null);
   const [sheetOpen, setSheetOpen] = useState(true);
+  const [nav, setNav] = useState(false); // mode navigasi: peta mengikuti arah motor, panel ringkas
   const [reached, setReached] = useState(-1); // indeks titik rute terakhir yang sudah dilewati
   const [now, setNow] = useState(Date.now() / 1000);
 
@@ -530,8 +622,36 @@ function LiveRide({ tour, route, initialMembers, onEnd }: { tour: Tour; route: T
   const nextStop = stops[reached + 1] ?? null;
   const selectedRider = riders.find((r) => r.m.id === selected) ?? null;
 
+  // Jarak ke titik singgah berikutnya menyusuri garis rute (lebih jujur daripada garis lurus).
+  const toNextStop = useMemo(() => {
+    if (!myPos || !nextStop) return null;
+    const straight = distance(myPos, nextStop);
+    if (!line || !stopOnLine) return { meters: straight, alongRoute: false };
+    const from = nearestIndex(line, myPos);
+    const to = stopOnLine[reached + 1];
+    if (to == null || to <= from) return { meters: straight, alongRoute: false };
+    let d = distance(myPos, { lng: line[from][0], lat: line[from][1] });
+    for (let i = from; i < to; i++) d += distance({ lng: line[i][0], lat: line[i][1] }, { lng: line[i + 1][0], lat: line[i + 1][1] });
+    return { meters: d, alongRoute: true };
+  }, [myPos, nextStop, line, stopOnLine, reached]);
+
+  function startNav() {
+    setSelected(null);
+    setNav(true);
+    setCamera('nav');
+  }
+  function stopNav() {
+    setNav(false);
+    setCamera('follow');
+  }
+
   function select(id: number | null) {
     setSelected(id);
+    if (nav) {
+      // Di mode navigasi, memilih rider membuka kartunya tanpa meninggalkan kamera navigasi.
+      if (id == null) setCamera('nav');
+      return;
+    }
     setCamera(id == null ? 'free' : 'rider');
     // Di HP, lipat panel bawah supaya rider yang dipilih tidak terjepit antara kartu dan panel.
     if (id != null && window.innerWidth < 900) setSheetOpen(false);
@@ -543,7 +663,7 @@ function LiveRide({ tour, route, initialMembers, onEnd }: { tour: Tour; route: T
   const [endDialog, setEndDialog] = useState(false);
 
   return (
-    <div className="ride">
+    <div className={`ride ${nav ? 'is-nav' : ''}`}>
       <RideMap
         pins={pins}
         camera={camera}
@@ -584,7 +704,29 @@ function LiveRide({ tour, route, initialMembers, onEnd }: { tour: Tour; route: T
         />
       )}
 
-      <div className="ride-top">
+      {nav && (
+        <NavHud
+          riders={riders}
+          me={myPos}
+          muted={muted}
+          micError={!!micError}
+          talking={!!speaking[user.id] && !muted}
+          onToggleMute={toggleMute}
+          nextStop={nextStop}
+          nextStopNum={reached + 2}
+          toNextStop={toNextStop}
+          sosUsers={sosUsers}
+          mySos={!!mySos}
+          onSos={() => (mySos ? undefined : setSosSheet(true))}
+          recenter={camera !== 'nav' ? () => setCamera('nav') : null}
+          onSelect={(id) => select(id)}
+          onExit={stopNav}
+          linkOk={link === 'online'}
+          notice={gpsError}
+        />
+      )}
+
+      <div className="ride-top" hidden={nav}>
         <button className="btn btn-float" onClick={() => setEndDialog(true)}>Selesai</button>
         <ThemeQuickToggle />
         <div className="ride-title">
@@ -593,10 +735,13 @@ function LiveRide({ tour, route, initialMembers, onEnd }: { tour: Tour; route: T
             {link === 'online' ? `Kode ${tour.invite_code}` : 'Internet terputus, menyambung ulang…'}
           </span>
         </div>
+        <button className="btn btn-float nav-btn" onClick={startNav} aria-label="Mode navigasi" title="Mode navigasi">
+          <NavIcon />
+        </button>
         <SosButton active={!!mySos} onOpen={() => (mySos ? undefined : setSosSheet(true))} />
       </div>
 
-      <aside className={`sheet ${sheetOpen ? '' : 'is-collapsed'}`} aria-label="Rombongan dan intercom">
+      <aside className={`sheet ${sheetOpen ? '' : 'is-collapsed'}`} aria-label="Rombongan dan intercom" hidden={nav}>
         <button
           type="button"
           className="sheet-toggle"
@@ -634,6 +779,7 @@ function LiveRide({ tour, route, initialMembers, onEnd }: { tour: Tour; route: T
           <div className="cam-switch" role="group" aria-label="Tampilan peta">
             <button aria-pressed={camera === 'follow'} onClick={() => { setSelected(null); setCamera('follow'); }}>Ikuti saya</button>
             <button aria-pressed={camera === 'fit'} onClick={() => { setSelected(null); setCamera('fit'); }}>Semua</button>
+            <button onClick={startNav}>Navigasi</button>
           </div>
         </div>
 
@@ -682,6 +828,136 @@ function LiveRide({ tour, route, initialMembers, onEnd }: { tour: Tour; route: T
         </div>
       </aside>
     </div>
+  );
+}
+
+// ---------------- Mode navigasi ----------------
+
+function NavHud(props: {
+  riders: Rider[];
+  me: Position | null;
+  muted: boolean;
+  micError: boolean;
+  talking: boolean;
+  onToggleMute(): void;
+  nextStop: TourRoute['stops'][number] | null;
+  nextStopNum: number;
+  toNextStop: { meters: number; alongRoute: boolean } | null;
+  sosUsers: Set<number>;
+  mySos: boolean;
+  onSos(): void;
+  recenter: (() => void) | null;
+  onSelect(id: number): void;
+  onExit(): void;
+  linkOk: boolean;
+  notice: string | null;
+}) {
+  const { riders, me, nextStop, toNextStop } = props;
+  const others = riders
+    .filter((r) => !r.isMe)
+    .sort((a, b) => (a.dist ?? 1e12) - (b.dist ?? 1e12));
+  const heading = me?.heading ?? 0;
+
+  return (
+    <>
+      <div className="nav-top">
+        <button className="btn btn-float nav-exit" onClick={props.onExit} aria-label="Keluar dari mode navigasi">
+          ✕
+        </button>
+        {nextStop ? (
+          <div className="nav-next">
+            <span className="next-stop-num">{props.nextStopNum}</span>
+            <span className="nav-next-text">
+              <strong>{nextStop.name}</strong>
+              <span>
+                {toNextStop ? formatDistance(toNextStop.meters) : kindLabel(nextStop.kind)}
+                {toNextStop && !toNextStop.alongRoute ? ' garis lurus' : ''}
+              </span>
+            </span>
+          </div>
+        ) : (
+          <div className="nav-next is-empty">
+            <span className="nav-next-text">
+              <strong>Mode navigasi</strong>
+              <span>{props.linkOk ? 'Peta mengikuti arah motor' : 'Internet terputus, menyambung ulang…'}</span>
+            </span>
+          </div>
+        )}
+      </div>
+
+      <aside className="nav-side" aria-label="Jarak ke rider lain">
+        <SosButton active={props.mySos} onOpen={props.onSos} />
+        <ul className="nav-riders">
+          {others.length === 0 && <li className="nav-rider is-empty">Belum ada rider lain</li>}
+          {others.map((r) => {
+            const rel = r.pos && me ? bearing(me, r.pos) - heading : null;
+            const sos = props.sosUsers.has(r.m.id);
+            return (
+              <li key={r.m.id}>
+                <button
+                  type="button"
+                  className={`nav-rider ${r.stale ? 'is-stale' : ''} ${r.speaking ? 'is-speaking' : ''} ${sos ? 'is-sos' : ''}`}
+                  onClick={() => r.pos && props.onSelect(r.m.id)}
+                  aria-label={`${r.m.name}, ${r.dist != null ? formatDistance(r.dist) : 'jarak belum diketahui'}${rel != null ? `, ${relWord(rel)}` : ''}`}
+                >
+                  <span className="nav-rider-name">{r.m.name}</span>
+                  <span className="nav-rider-dist">
+                    {rel != null && !r.stale && (
+                      <svg className="nav-arrow" viewBox="0 0 24 24" width="16" height="16" style={{ transform: `rotate(${rel}deg)` }} aria-hidden="true">
+                        <path d="M12 3l6 16-6-4-6 4z" fill="currentColor" />
+                      </svg>
+                    )}
+                    {r.dist != null ? formatDistance(r.dist) : '–'}
+                  </span>
+                  <span className="nav-rider-sub">
+                    {sos ? 'SOS' : r.stale ? 'Offline' : rel != null ? relWord(rel) : r.pos ? '' : 'Belum ada GPS'}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </aside>
+
+      <div className="nav-bottom">
+        <div className="speedo nav-speedo" aria-label="Kecepatan kamu">
+          <span className="speedo-value">{formatSpeed(me?.speed)}</span>
+          <span className="speedo-unit">km/jam</span>
+        </div>
+        <button
+          className={`mic nav-mic ${props.muted ? 'mic-off' : 'mic-on'} ${props.talking ? 'mic-talking' : ''}`}
+          onClick={props.onToggleMute}
+          disabled={props.micError}
+          aria-pressed={!props.muted}
+          aria-label={props.micError ? 'Mic tidak aktif' : props.muted ? 'Mic mati, ketuk untuk bicara' : 'Mic aktif, ketuk untuk mematikan'}
+        >
+          <MicIcon off={props.muted || props.micError} />
+        </button>
+        {props.recenter && (
+          <button className="btn btn-float nav-recenter" onClick={props.recenter}>
+            <NavIcon /> Pusatkan
+          </button>
+        )}
+        {props.notice && <p className="notice nav-notice">{props.notice}</p>}
+      </div>
+    </>
+  );
+}
+
+/** Posisi relatif rider lain terhadap arah motor saya. */
+function relWord(rel: number): string {
+  const a = Math.abs((((rel % 360) + 540) % 360) - 180); // 0 = tepat di depan, 180 = tepat di belakang
+  if (a <= 45) return 'di depan';
+  if (a >= 135) return 'di belakang';
+  const right = ((rel % 360) + 360) % 360 < 180;
+  return right ? 'di kanan' : 'di kiri';
+}
+
+function NavIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+      <path d="M12 2l7 19-7-4-7 4z" fill="currentColor" />
+    </svg>
   );
 }
 

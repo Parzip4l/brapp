@@ -10,6 +10,7 @@ require __DIR__ . '/routes/live.php';
 require __DIR__ . '/routes/route.php';
 require __DIR__ . '/routes/sos.php';
 require __DIR__ . '/routes/history.php';
+require __DIR__ . '/routes/dues.php';
 
 $method = $_SERVER['REQUEST_METHOD'];
 $uri    = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
@@ -36,6 +37,11 @@ $routes = [
     ['POST',  '#^/tours/{tour}/sos$#',        'sos_send'],
     ['POST',  '#^/tours/{tour}/sos/resolve$#','sos_resolve'],
     ['POST',  '#^/tours/{tour}/sos/(\d+)/ack$#', 'sos_ack'],
+    ['GET',   '#^/tours/{tour}/dues$#',          'dues_list'],
+    ['POST',  '#^/tours/{tour}/dues$#',          'dues_create'],
+    ['DELETE','#^/tours/{tour}/dues/(\d+)$#',    'dues_delete'],
+    ['POST',  '#^/tours/{tour}/dues/(\d+)/claim$#',  'dues_claim'],
+    ['POST',  '#^/tours/{tour}/dues/(\d+)/verify$#', 'dues_verify'],
     ['POST',  '#^/tours/{tour}/finish$#',     'tours_finish'],
     ['GET',   '#^/history$#',                'history_list'],
     ['GET',   '#^/history/{tour}$#',          'history_show'],

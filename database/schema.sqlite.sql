@@ -104,3 +104,22 @@ CREATE TABLE IF NOT EXISTS tour_results (
   track      TEXT NULL,
   PRIMARY KEY (tour_id, user_id)
 );
+
+CREATE TABLE IF NOT EXISTS tour_dues (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  tour_id    INTEGER NOT NULL REFERENCES tours(id) ON DELETE CASCADE,
+  title      TEXT NOT NULL,
+  amount     INTEGER NOT NULL,
+  note       TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_dues ON tour_dues (tour_id);
+
+CREATE TABLE IF NOT EXISTS tour_due_payments (
+  due_id      INTEGER NOT NULL REFERENCES tour_dues(id) ON DELETE CASCADE,
+  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  status      TEXT NOT NULL DEFAULT 'unpaid',
+  claimed_at  INTEGER NULL,
+  verified_at INTEGER NULL,
+  PRIMARY KEY (due_id, user_id)
+);

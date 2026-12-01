@@ -114,3 +114,21 @@ export interface Signal {
   payload: Record<string, unknown>;
   at: number;
 }
+
+export type DueStatus = 'unpaid' | 'claimed' | 'verified';
+
+export interface DuePayment {
+  user_id: number;
+  status: 'claimed' | 'verified';
+  claimed_at: number | null;
+  verified_at: number | null;
+}
+
+export interface TourDue {
+  id: number;
+  title: string;
+  amount: number;
+  note: string;
+  created_at: number;
+  payments: DuePayment[];
+}

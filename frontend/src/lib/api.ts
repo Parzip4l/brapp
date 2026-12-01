@@ -1,4 +1,4 @@
-import type { Alert, HistoryDetail, HistoryItem, Member, Signal, SosReason, Tour, TourId, TourRoute, User } from './types';
+import type { Alert, HistoryDetail, HistoryItem, Member, Signal, SosReason, Tour, TourDue, TourId, TourRoute, User } from './types';
 
 export class ApiError extends Error {
   constructor(message: string, public status: number) {
@@ -63,6 +63,12 @@ export const api = {
   sos: (id: TourId, p: { reason: SosReason; lat?: number; lng?: number }) => request<{ alerts: Alert[] }>('POST', `/tours/${id}/sos`, p),
   sosResolve: (id: TourId) => request<{ alerts: Alert[] }>('POST', `/tours/${id}/sos/resolve`, {}),
   sosAck: (id: TourId, alertId: number) => request<{ alerts: Alert[] }>('POST', `/tours/${id}/sos/${alertId}/ack`, {}),
+  dues: (id: TourId) => request<{ dues: TourDue[] }>('GET', `/tours/${id}/dues`),
+  createDue: (id: TourId, p: { title: string; amount: number; note: string }) => request<{ dues: TourDue[] }>('POST', `/tours/${id}/dues`, p),
+  deleteDue: (id: TourId, dueId: number) => request<{ dues: TourDue[] }>('DELETE', `/tours/${id}/dues/${dueId}`),
+  claimDue: (id: TourId, dueId: number, claimed: boolean) => request<{ dues: TourDue[] }>('POST', `/tours/${id}/dues/${dueId}/claim`, { claimed }),
+  verifyDue: (id: TourId, dueId: number, user_id: number, paid: boolean) =>
+    request<{ dues: TourDue[] }>('POST', `/tours/${id}/dues/${dueId}/verify`, { user_id, paid }),
   finishTour: (id: TourId) => request<{ tour: Tour }>('POST', `/tours/${id}/finish`, {}),
   history: () => request<{ tours: HistoryItem[] }>('GET', '/history'),
   historyDetail: (id: TourId) => request<HistoryDetail>('GET', `/history/${id}`),
