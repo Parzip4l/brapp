@@ -6,6 +6,7 @@ import { api } from '../lib/api';
 import { audioContext, watchSpeaking } from '../lib/audio';
 import { bearing, distance, formatAgo, formatDistance, formatSpeed } from '../lib/geo';
 import { formatClock, formatDay, formatDuration, formatKm, kindLabel } from '../lib/routing';
+import { setThemeLocation, setThemePref, useTheme, type ThemePref } from '../lib/theme';
 import type { Member, Position, Tour, TourRoute } from '../lib/types';
 import { MeshTransport, type LinkState, type PeerState } from '../transport/mesh';
 
@@ -210,6 +211,7 @@ function LiveRide({ tour, route, initialMembers, onEnd }: { tour: Tour; route: T
       if (!prev || moved > 4 || heading !== prev.heading) prev = pos;
       setMyPos(pos);
       setGpsError(null);
+      setThemeLocation(pos.lat, pos.lng);
 
       // Langsung ke rider lain (±1 detik sekali), cadangan ke server tiap 15 detik.
       if (nowMs - lastSent > 1000 && (moved > 3 || nowMs - lastSent > 5000)) {
@@ -360,6 +362,7 @@ function LiveRide({ tour, route, initialMembers, onEnd }: { tour: Tour; route: T
 
       <div className="ride-top">
         <button className="btn btn-float" onClick={end}>Selesai</button>
+        <ThemeQuickToggle />
         <div className="ride-title">
           <strong>{tour.name}</strong>
           <span className={link === 'online' ? 'link-ok' : 'link-bad'}>
@@ -550,6 +553,46 @@ function RiderCard({ rider, me, nextStop, now, onClose }: {
         {pos && <span>Posisi diperbarui {formatAgo(pos.at, now)}</span>}
       </p>
     </section>
+  );
+}
+
+const NEXT_PREF: Record<ThemePref, ThemePref> = { auto: 'light', light: 'dark', dark: 'auto' };
+const PREF_LABEL: Record<ThemePref, string> = { auto: 'Tema otomatis', light: 'Tema siang', dark: 'Tema malam' };
+
+/** Ganti tema tanpa berhenti: Otomatis → Siang → Malam. */
+function ThemeQuickToggle() {
+  const { pref, theme } = useTheme();
+  const { toast } = useApp();
+  return (
+    <button
+      className="btn btn-float theme-toggle"
+      onClick={() => {
+        const next = NEXT_PREF[pref];
+        setThemePref(next);
+        toast(PREF_LABEL[next]);
+      }}
+      aria-label={`${PREF_LABEL[pref]}, sekarang ${theme === 'dark' ? 'malam' : 'siang'}. Ketuk untuk ganti.`}
+      title={PREF_LABEL[pref]}
+    >
+      <ThemeIcon pref={pref} theme={theme} />
+    </button>
+  );
+}
+
+function ThemeIcon({ pref, theme }: { pref: ThemePref; theme: 'light' | 'dark' }) {
+  const moon = (pref === 'auto' ? theme : pref) === 'dark';
+  return (
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      {moon ? (
+        <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" />
+      ) : (
+        <>
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+        </>
+      )}
+      {pref === 'auto' && <text x="17.5" y="23" fontSize="8" fontWeight="700" fill="currentColor" stroke="none">A</text>}
+    </svg>
   );
 }
 

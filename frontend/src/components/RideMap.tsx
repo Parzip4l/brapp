@@ -2,7 +2,8 @@ import maplibregl from 'maplibre-gl';
 import { useEffect, useRef } from 'react';
 import { bikeSvg } from '../lib/bikes';
 import { formatSpeed, lerpAngle } from '../lib/geo';
-import { MAP_STYLE, setRouteLine, stopMarkerEl, whenReady } from '../lib/mapRoute';
+import { mapStyle, setRouteLine, stopMarkerEl, switchMapTheme, whenReady } from '../lib/mapRoute';
+import { useTheme } from '../lib/theme';
 import type { Member, Position, TourRoute } from '../lib/types';
 
 export interface RiderPin {
@@ -42,6 +43,10 @@ export function RideMap({ pins, camera, focusId, route, nextStopIndex, onUserPan
   const stopMarkers = useRef<maplibregl.Marker[]>([]);
   const pinsRef = useRef(pins);
   pinsRef.current = pins;
+  const { theme } = useTheme();
+  const themeRef = useRef(theme);
+  const routeRef = useRef(route);
+  routeRef.current = route;
   const cb = useRef({ onUserPan, onSelect });
   cb.current = { onUserPan, onSelect };
 
@@ -49,7 +54,7 @@ export function RideMap({ pins, camera, focusId, route, nextStopIndex, onUserPan
   useEffect(() => {
     const m = new maplibregl.Map({
       container: box.current!,
-      style: MAP_STYLE,
+      style: mapStyle(themeRef.current),
       center: [106.8272, -6.1754],
       zoom: 13,
       attributionControl: false,
@@ -92,7 +97,7 @@ export function RideMap({ pins, camera, focusId, route, nextStopIndex, onUserPan
   useEffect(() => {
     const m = map.current;
     if (!m) return;
-    whenReady(m, () => setRouteLine(m, route?.route?.coords ?? null));
+    whenReady(m, () => setRouteLine(m, route?.route?.coords ?? null, themeRef.current));
     stopMarkers.current.forEach((mk) => mk.remove());
     stopMarkers.current = (route?.stops ?? []).map((s, i) => {
       const el = stopMarkerEl(s, i);
@@ -103,6 +108,14 @@ export function RideMap({ pins, camera, focusId, route, nextStopIndex, onUserPan
     });
     stopMarkers.current.forEach((mk) => mk.getElement().setAttribute('aria-label', mk.getElement().dataset.label ?? ''));
   }, [route, nextStopIndex]);
+
+  // Siang ↔ malam: ganti gaya peta tanpa membuat ulang peta & marker.
+  useEffect(() => {
+    const m = map.current;
+    if (!m || themeRef.current === theme) return;
+    themeRef.current = theme;
+    switchMapTheme(m, theme, () => routeRef.current?.route?.coords ?? null);
+  }, [theme]);
 
   // Sinkronkan marker rider dengan data terbaru.
   useEffect(() => {

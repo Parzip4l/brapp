@@ -4,6 +4,8 @@ import { Bike, Plate } from '../components/Bike';
 import { Header } from '../components/Header';
 import { api } from '../lib/api';
 import { BIKE_TYPES, TANK_COLORS } from '../lib/bikes';
+import { setThemePref, sunTimes, useTheme, type ThemePref } from '../lib/theme';
+import { formatClock } from '../lib/routing';
 import type { BikeType } from '../lib/types';
 
 export function ProfilePage() {
@@ -146,6 +148,8 @@ export function ProfilePage() {
             <small>Foto motor atau logo klub. Dipotong persegi, maksimal 2 MB. Di peta tampil bulat, tanpa arah hadap.</small>
           </div>
 
+          <ThemeSetting />
+
           {error && <p className="form-error" role="alert">{error}</p>}
           <div className="form-actions">
             <button className="btn btn-primary" disabled={busy}>{busy ? 'Menyimpan…' : 'Simpan profil'}</button>
@@ -154,5 +158,36 @@ export function ProfilePage() {
         </form>
       </main>
     </div>
+  );
+}
+
+const THEME_OPTIONS: { id: ThemePref; label: string }[] = [
+  { id: 'auto', label: 'Otomatis' },
+  { id: 'light', label: 'Siang' },
+  { id: 'dark', label: 'Malam' },
+];
+
+function ThemeSetting() {
+  const { pref, theme } = useTheme();
+  const sun = sunTimes(new Date(), -6.2, 106.8);
+  const hint =
+    pref === 'auto'
+      ? `Terang dari ${formatClock(sun.sunrise / 1000)} sampai ${formatClock(sun.sunset / 1000)}, gelap setelah matahari terbenam. Saat ride, jamnya mengikuti lokasimu. Sekarang: ${theme === 'dark' ? 'malam' : 'siang'}.`
+      : pref === 'light'
+        ? 'Kontras tinggi supaya tetap terbaca di bawah terik matahari.'
+        : 'Latar gelap dan warna redup supaya mata tidak silau saat berkendara malam.';
+  return (
+    <fieldset className="field">
+      <legend>Tampilan</legend>
+      <div className="theme-choice" role="radiogroup" aria-label="Tema tampilan">
+        {THEME_OPTIONS.map((o) => (
+          <label key={o.id} className="theme-option">
+            <input type="radio" name="theme" value={o.id} checked={pref === o.id} onChange={() => setThemePref(o.id)} />
+            <span>{o.label}</span>
+          </label>
+        ))}
+      </div>
+      <small>{hint}</small>
+    </fieldset>
   );
 }

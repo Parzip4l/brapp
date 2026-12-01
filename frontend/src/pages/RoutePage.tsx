@@ -2,7 +2,8 @@ import maplibregl from 'maplibre-gl';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../App';
 import { api } from '../lib/api';
-import { MAP_STYLE, setRouteLine, stopMarkerEl, whenReady } from '../lib/mapRoute';
+import { mapStyle, setRouteLine, stopMarkerEl, switchMapTheme, whenReady } from '../lib/mapRoute';
+import { useTheme } from '../lib/theme';
 import {
   STOP_KINDS,
   fetchRoute,
@@ -329,13 +330,17 @@ function PlannerMap({
   const map = useRef<maplibregl.Map>();
   const markers = useRef<maplibregl.Marker[]>([]);
   const fitted = useRef(false);
+  const { theme } = useTheme();
+  const themeRef = useRef(theme);
+  const lineRef = useRef(line);
+  lineRef.current = line;
   const handlers = useRef({ onAdd, onMove, onPick });
   handlers.current = { onAdd, onMove, onPick };
 
   useEffect(() => {
     const m = new maplibregl.Map({
       container: box.current!,
-      style: MAP_STYLE,
+      style: mapStyle(themeRef.current),
       center: [107.0, -6.6],
       zoom: 8,
       attributionControl: { compact: true },
@@ -355,8 +360,15 @@ function PlannerMap({
   useEffect(() => {
     const m = map.current;
     if (!m) return;
-    whenReady(m, () => setRouteLine(m, line?.coords ?? null));
+    whenReady(m, () => setRouteLine(m, line?.coords ?? null, themeRef.current));
   }, [line]);
+
+  useEffect(() => {
+    const m = map.current;
+    if (!m || themeRef.current === theme) return;
+    themeRef.current = theme;
+    switchMapTheme(m, theme, () => lineRef.current?.coords ?? null);
+  }, [theme]);
 
   useEffect(() => {
     const m = map.current;
