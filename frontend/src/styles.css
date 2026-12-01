@@ -141,7 +141,7 @@ img { display: block; }
 .stack { display: grid; gap: 16px; }
 .field { display: block; border: 0; margin: 0; padding: 0; min-width: 0; }
 .field input:not([type='radio']):not([type='color']) {
-  width: 100%; height: 48px; padding: 0 14px;
+  display: block; width: 100%; min-width: 0; max-width: 100%; height: 48px; padding: 0 14px;
   background: var(--surface);
   border: 1.5px solid var(--line); border-radius: var(--r);
   transition: border-color .15s;
@@ -189,7 +189,12 @@ img { display: block; }
 
 /* ---------- halaman masuk ---------- */
 
-.auth { min-height: 100dvh; display: grid; grid-template-rows: 220px 1fr; }
+.auth { min-height: 100dvh; display: grid; }
+/* Di HP langsung ke form login; ilustrasi jalan hanya di layar lebar. */
+@media (max-width: 899px) {
+  .auth-road { display: none; }
+  .auth-panel { align-items: center; padding-top: calc(32px + var(--safe-top)); }
+}
 .auth-road { background: var(--shoulder); position: relative; overflow: hidden; }
 .road {
   position: absolute; inset: 0 auto 0 50%; width: 200px; transform: translateX(-50%);
@@ -753,3 +758,21 @@ img { display: block; }
 :root[data-theme='dark'] .maplibregl-ctrl-attrib-button { filter: invert(.85); }
 :root[data-theme='dark'] .maplibregl-ctrl.maplibregl-ctrl-attrib.maplibregl-compact,
 :root[data-theme='dark'] .maplibregl-ctrl-attrib.maplibregl-compact .maplibregl-ctrl-attrib-button { background-color: var(--surface-2); }
+
+/* iPhone: kolom tanggal/jam punya lebar bawaan sendiri dan isinya rata tengah; samakan dengan kolom lain. */
+.field input[type='datetime-local'] { -webkit-appearance: none; appearance: none; text-align: left; line-height: 48px; }
+.field input[type='datetime-local']::-webkit-date-and-time-value { text-align: left; }
+.trip-facts, .depart { min-width: 0; }
+
+/* ---------- kolom password dengan tombol lihat ---------- */
+
+.password-wrap { position: relative; }
+.field .password-wrap input { padding-right: 52px; }
+.password-toggle {
+  position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
+  width: 44px; height: 40px; display: grid; place-items: center;
+  background: none; border: 0; border-radius: 8px; cursor: pointer; color: var(--muted);
+}
+.password-toggle:hover { color: var(--ink); }
+.password-toggle:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.field > .password-wrap { display: block; font: 400 16px/1.5 var(--font); margin-bottom: 0; }
