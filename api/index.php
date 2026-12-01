@@ -1,0 +1,58 @@
+<?php
+declare(strict_types=1);
+
+// Satu pintu masuk untuk semua endpoint /api/*. Butuh PHP 8.1+.
+require __DIR__ . '/lib/bootstrap.php';
+require __DIR__ . '/routes/auth.php';
+require __DIR__ . '/routes/profile.php';
+require __DIR__ . '/routes/tours.php';
+require __DIR__ . '/routes/live.php';
+require __DIR__ . '/routes/route.php';
+
+$method = $_SERVER['REQUEST_METHOD'];
+$uri    = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+$path   = preg_replace('#^.*?/api(?=/|$)#', '', $uri);
+$path   = '/' . trim($path, '/');
+
+$routes = [
+    ['POST',  '#^/auth/register$#',          'auth_register'],
+    ['POST',  '#^/auth/login$#',             'auth_login'],
+    ['POST',  '#^/auth/logout$#',            'auth_logout'],
+    ['GET',   '#^/me$#',                     'profile_get'],
+    ['PATCH', '#^/me$#',                     'profile_update'],
+    ['POST',  '#^/me/icon$#',                'profile_upload_icon'],
+    ['GET',   '#^/tours$#',                  'tours_list'],
+    ['POST',  '#^/tours$#',                  'tours_create'],
+    ['POST',  '#^/tours/join$#',             'tours_join'],
+    ['GET',   '#^/tours/(\d+)$#',            'tours_show'],
+    ['POST',  '#^/tours/(\d+)/leave$#',      'tours_leave'],
+    ['GET',   '#^/tours/(\d+)/live$#',       'live_poll'],
+    ['POST',  '#^/tours/(\d+)/signal$#',     'live_signal'],
+    ['POST',  '#^/tours/(\d+)/position$#',   'live_position'],
+    ['GET',   '#^/tours/(\d+)/route$#',      'route_get'],
+    ['POST',  '#^/tours/(\d+)/route$#',      'route_save'],
+    ['GET',   '#^/ice$#',                    'live_ice'],
+];
+
+try {
+    // Perlindungan CSRF sederhana: request yang mengubah data wajib membawa header kustom.
+    // Browser tidak bisa mengirim header ini lintas situs tanpa izin CORS.
+    if ($method !== 'GET' && ($_SERVER['HTTP_X_BRAPP'] ?? '') !== '1') {
+        fail('Permintaan ditolak.', 403);
+    }
+
+    start_session();
+
+    foreach ($routes as [$m, $pattern, $handler]) {
+        if ($m === $method && preg_match($pattern, $path, $match)) {
+            $args = array_map('intval', array_slice($match, 1));
+            $handler(...$args);
+        }
+    }
+    fail('Endpoint tidak ditemukan.', 404);
+} catch (HttpError $e) {
+    json_out(['error' => $e->getMessage()], $e->status);
+} catch (Throwable $e) {
+    error_log('[brapp] ' . $e);
+    json_out(['error' => 'Terjadi kesalahan di server. Coba lagi sebentar lagi.'], 500);
+}

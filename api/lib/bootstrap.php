@@ -1,0 +1,139 @@
+<?php
+declare(strict_types=1);
+
+$configFile = __DIR__ . '/../config.php';
+if (!is_file($configFile)) {
+    http_response_code(500);
+    header('Content-Type: application/json');
+    echo json_encode(['error' => 'config.php belum ada. Salin config.example.php menjadi config.php lalu isi data database.']);
+    exit;
+}
+$GLOBALS['BRAPP_CONFIG'] = require $configFile;
+
+function config(string $key, mixed $default = null): mixed
+{
+    return $GLOBALS['BRAPP_CONFIG'][$key] ?? $default;
+}
+
+function db(): PDO
+{
+    static $pdo = null;
+    if ($pdo === null) {
+        $pdo = new PDO(config('db_dsn'), config('db_user'), config('db_pass'), [
+            PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+            PDO::ATTR_EMULATE_PREPARES   => false,
+        ]);
+        if ($pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'sqlite') {
+            $pdo->exec('PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 3000;');
+        }
+    }
+    return $pdo;
+}
+
+function q(string $sql, array $params = []): PDOStatement
+{
+    $stmt = db()->prepare($sql);
+    $stmt->execute($params);
+    return $stmt;
+}
+
+final class HttpError extends Exception
+{
+    public function __construct(string $message, public int $status = 400)
+    {
+        parent::__construct($message);
+    }
+}
+
+function fail(string $message, int $status = 400): never
+{
+    throw new HttpError($message, $status);
+}
+
+function json_out(mixed $data, int $status = 200): never
+{
+    http_response_code($status);
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+function body(): array
+{
+    static $data = null;
+    if ($data === null) {
+        $raw = file_get_contents('php://input') ?: '';
+        $data = $raw === '' ? [] : json_decode($raw, true);
+        if (!is_array($data)) {
+            fail('Format data tidak valid.');
+        }
+    }
+    return $data;
+}
+
+function str_in(array $src, string $key, int $max, bool $required = true): string
+{
+    $value = trim((string)($src[$key] ?? ''));
+    if ($required && $value === '') {
+        fail("Kolom {$key} wajib diisi.", 422);
+    }
+    if (mb_strlen($value) > $max) {
+        fail("Kolom {$key} maksimal {$max} karakter.", 422);
+    }
+    return $value;
+}
+
+function start_session(): void
+{
+    $secure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+    session_name('brapp_sid');
+    session_set_cookie_params([
+        'lifetime' => 60 * 60 * 24 * 30,
+        'path'     => '/',
+        'secure'   => $secure,
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
+    session_start();
+}
+
+function current_user_id(): ?int
+{
+    return isset($_SESSION['uid']) ? (int)$_SESSION['uid'] : null;
+}
+
+function require_user(): int
+{
+    $uid = current_user_id();
+    if ($uid === null) {
+        fail('Sesi berakhir. Silakan masuk lagi.', 401);
+    }
+    // Sesi dilepas lebih awal supaya polling paralel tidak saling mengunci file sesi.
+    session_write_close();
+    return $uid;
+}
+
+function public_user(array $u): array
+{
+    return [
+        'id'         => (int)$u['id'],
+        'name'       => $u['name'],
+        'bike_name'  => $u['bike_name'],
+        'bike_type'  => $u['bike_type'],
+        'bike_color' => $u['bike_color'],
+        'plate'      => $u['plate'],
+        'icon_url'   => $u['icon_url'],
+    ];
+}
+
+function find_user(int $id): array
+{
+    $u = q('SELECT * FROM users WHERE id = ?', [$id])->fetch();
+    if (!$u) {
+        fail('Akun tidak ditemukan.', 404);
+    }
+    return $u;
+}

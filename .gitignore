@@ -1,0 +1,8 @@
+node_modules/
+api/config.php
+uploads/icons/*
+!uploads/icons/.htaccess
+dev/*.sqlite*
+.claude/
+frontend/.claude/
+.DS_Store

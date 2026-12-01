@@ -1,0 +1,5 @@
+# Folder ini hanya berisi gambar PNG hasil olahan server. Jangan jalankan skrip apa pun.
+Options -Indexes
+<FilesMatch "\.(php|phtml|phar|pl|py|cgi|sh)$">
+  Require all denied
+</FilesMatch>

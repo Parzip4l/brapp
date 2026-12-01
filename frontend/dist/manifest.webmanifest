@@ -1,0 +1,10 @@
+{
+  "name": "Brapp — intercom rombongan touring",
+  "short_name": "Brapp",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ECEEF0",
+  "theme_color": "#23272C",
+  "icons": [{ "src": "/logo.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

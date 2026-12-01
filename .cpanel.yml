@@ -1,0 +1,11 @@
+---
+# Deploy otomatis lewat cPanel "Git Version Control" → tombol "Deploy HEAD Commit".
+# Menyalin hasil build frontend, API PHP, dan folder upload ke public_html.
+# config.php dan ikon yang sudah diupload rider TIDAK ditimpa (tidak ada di repo).
+deployment:
+  tasks:
+    - export DEPLOYPATH=$HOME/public_html
+    - /bin/mkdir -p $DEPLOYPATH/api $DEPLOYPATH/uploads/icons
+    - /bin/cp -R frontend/dist/. $DEPLOYPATH/
+    - /bin/cp -R api/. $DEPLOYPATH/api/
+    - /bin/cp uploads/icons/.htaccess $DEPLOYPATH/uploads/icons/.htaccess

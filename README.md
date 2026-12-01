@@ -1,0 +1,76 @@
+# Brapp
+
+Intercom suara dan peta posisi untuk rombongan touring motor (maksimal 6 rider, nyaman untuk 4).
+Berjalan di browser HP, di-hosting di cPanel biasa (PHP + MySQL), tanpa Node.js di server dan tanpa biaya server suara.
+
+## Cara kerja
+
+```
+HP ⇄ HP (WebRTC peer-to-peer)  : suara Opus + GPS lewat data channel
+HP → cPanel (HTTPS polling)    : login, profil, tour, signaling WebRTC, cadangan posisi
+```
+
+- Signaling memakai short polling ke PHP: 1 detik saat menyambung, 4 detik saat semua sudah terhubung.
+- Rider dengan ID lebih kecil selalu memulai koneksi, jadi tidak ada tabrakan offer.
+- Auto-reconnect: ICE restart saat sinyal hilang, koneksi dibuat ulang kalau gagal, dan polling memakai jeda bertahap saat internet putus.
+- Posisi dikirim langsung ke rider lain tiap ±1 detik, dan disimpan ke server tiap 15 detik (riwayat rute + cadangan).
+- Rute & itinerary: pembuat tour menyusun titik kumpul, tempat singgah, dan tujuan di halaman "Rute & itinerary". Garis rute mengikuti jalan (OSRM), pencarian tempat memakai Photon, dan jam tiba tiap titik dihitung dari waktu berangkat, waktu tempuh (×1,25 untuk rombongan), dan lama berhenti.
+- Di peta ride, kecepatan tiap rider tampil di atas ikonnya. Ketuk ikon (atau nama di daftar) untuk melihat detail: kecepatan, jarak dari kamu, arah, jarak ke titik singgah berikutnya, dan status koneksi.
+
+## Struktur
+
+```
+api/            PHP API → upload ke public_html/api
+frontend/       Vite + React → hasil build (frontend/dist) upload ke public_html
+database/       schema.mysql.sql (cPanel) dan schema.sqlite.sql (lokal)
+uploads/icons/  folder ikon motor → public_html/uploads/icons
+dev/router.php  router untuk server PHP lokal
+```
+
+## Menjalankan di laptop
+
+```bash
+cp api/config.example.php api/config.php   # lalu ganti db_dsn ke baris SQLite
+sqlite3 dev/brapp.sqlite < database/schema.sqlite.sql
+php -S 127.0.0.1:8000 dev/router.php
+```
+
+Di terminal lain:
+
+```bash
+cd frontend && npm install && npm run dev
+```
+
+Buka http://localhost:5173. Untuk menguji dua rider di satu laptop, buka tab kedua di http://127.0.0.1:5173 (cookie-nya terpisah, jadi bisa login dengan akun lain).
+
+## Deploy ke cPanel
+
+1. **PHP**: di "MultiPHP Manager", pilih PHP 8.1 atau lebih baru. Ekstensi `pdo_mysql` dan `gd` harus aktif.
+2. **Database**: di "MySQL Databases", buat database + user, beri user semua hak akses ke database itu. Lalu import `database/schema.mysql.sql` lewat phpMyAdmin. Kalau database sudah dibuat dari versi sebelum fitur rute, cukup import `database/migrations/002_route.mysql.sql`.
+3. **Build frontend** di laptop:
+   ```bash
+   cd frontend && npm run build
+   ```
+4. **Upload** lewat File Manager atau FTP:
+   - isi `frontend/dist/` → `public_html/`
+   - folder `api/` → `public_html/api/`
+   - folder `uploads/` → `public_html/uploads/` (pastikan `uploads/icons` bisa ditulis, permission 755)
+5. **Konfigurasi**: di `public_html/api/`, salin `config.example.php` menjadi `config.php`, lalu isi nama database, user, dan password.
+6. **HTTPS wajib**: aktifkan AutoSSL di cPanel. Tanpa HTTPS, browser tidak mengizinkan mikrofon dan GPS.
+7. **TURN (disarankan)**: operator seluler di Indonesia banyak memakai CGNAT, sehingga sebagian koneksi langsung antar-HP gagal. Daftar TURN gratis (Metered atau Cloudflare Realtime), lalu isi bagian `ice_servers` atau `cloudflare_turn_*` di `config.php`.
+
+## Deploy lewat Git (cPanel "Git Version Control")
+
+Hasil build frontend (`frontend/dist`) ikut di-commit, karena cPanel tidak bisa menjalankan `npm run build`. Jadi setiap kali mengubah frontend, jalankan `npm run build` di laptop sebelum commit.
+
+1. Di cPanel buka **Git Version Control** → **Create** → aktifkan **Clone a Repository**, isi URL repo, dan simpan di folder di luar `public_html` (misalnya `repositories/brapp`).
+2. Kalau repo-nya private, tambahkan SSH key cPanel sebagai *deploy key* di GitHub (Settings → Deploy keys), lalu clone memakai URL SSH (`git@github.com:...`).
+3. Buka **Manage** → tab **Pull or Deploy** → **Update from Remote**, lalu **Deploy HEAD Commit**. File `.cpanel.yml` menyalin frontend, `api/`, dan `uploads/` ke `public_html`.
+4. Pertama kali saja: buat `public_html/api/config.php` dari `config.example.php`, lalu import database (langkah 2 dan 5 di atas). Deploy berikutnya tidak menimpa `config.php`.
+
+## Batasan yang perlu diketahui
+
+- Aplikasi web berhenti mengirim GPS dan bisa kehilangan suara saat layar dikunci atau browser ditutup (terutama di iPhone). Biarkan aplikasi terbuka; layar dijaga menyala otomatis lewat Wake Lock API. Untuk berjalan di background, PWA ini bisa dibungkus Capacitor menjadi aplikasi native.
+- Mode peer-to-peer cocok untuk rombongan kecil. Untuk lebih dari 6 rider, ganti `frontend/src/transport/mesh.ts` dengan transport berbasis LiveKit (SFU).
+- Perhitungan rute memakai server demo OSRM publik (gratis, untuk pemakaian ringan). Kalau pemakaian sudah besar, ganti `OSRM_URL` di `frontend/src/lib/routing.ts` ke OpenRouteService atau server OSRM sendiri.
+- Belum ada pembatasan percobaan login (rate limit) selain jeda 0,4 detik per percobaan gagal.

@@ -1,0 +1,20 @@
+import { navigate, useApp } from '../App';
+import { Bike } from './Bike';
+
+export function Header() {
+  const { user } = useApp();
+  return (
+    <header className="header">
+      <a className="brand" href="#/">
+        <img className="brand-logo" src="/logo.svg" alt="" width="36" height="36" />
+        Brapp
+      </a>
+      <button className="me-chip" onClick={() => navigate('/profil')} aria-label="Buka profil">
+        <span className="me-chip-bike">
+          <Bike user={user} size={16} />
+        </span>
+        <span className="me-chip-name">{user.name}</span>
+      </button>
+    </header>
+  );
+}

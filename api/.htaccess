@@ -1,0 +1,10 @@
+# Arahkan semua request /api/* ke index.php
+Options -Indexes
+RewriteEngine On
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^ index.php [QSA,L]
+
+# File konfigurasi dan library tidak boleh diakses langsung
+<FilesMatch "^(config|config\.example)\.php$">
+  Require all denied
+</FilesMatch>

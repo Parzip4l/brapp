@@ -1,0 +1,603 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { navigate, useApp } from '../App';
+import { Bike, Plate } from '../components/Bike';
+import { RideMap, type CameraMode, type RiderPin } from '../components/RideMap';
+import { api } from '../lib/api';
+import { audioContext, watchSpeaking } from '../lib/audio';
+import { bearing, distance, formatAgo, formatDistance, formatSpeed } from '../lib/geo';
+import { formatClock, formatDay, formatDuration, formatKm, kindLabel } from '../lib/routing';
+import type { Member, Position, Tour, TourRoute } from '../lib/types';
+import { MeshTransport, type LinkState, type PeerState } from '../transport/mesh';
+
+const STALE_AFTER = 60; // detik
+
+export function RidePage({ tourId }: { tourId: number }) {
+  const [tour, setTour] = useState<Tour | null>(null);
+  const [members, setMembers] = useState<Member[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [live, setLive] = useState(false);
+  const [route, setRoute] = useState<TourRoute | null>(null);
+
+  useEffect(() => {
+    api.route(tourId).then(setRoute).catch(() => setRoute(null));
+  }, [tourId]);
+
+  // Data awal + polling ringan selama di lobi.
+  useEffect(() => {
+    let stop = false;
+    const load = () =>
+      api
+        .tour(tourId)
+        .then((r) => {
+          if (stop) return;
+          setTour(r.tour);
+          setMembers(r.members);
+        })
+        .catch((e) => !stop && setError(e.message));
+    void load();
+    const t = setInterval(() => !live && load(), 5000);
+    return () => {
+      stop = true;
+      clearInterval(t);
+    };
+  }, [tourId, live]);
+
+  if (error && !tour) {
+    return (
+      <div className="page center-page">
+        <p className="form-error">{error}</p>
+        <a className="btn btn-secondary" href="#/">Kembali ke beranda</a>
+      </div>
+    );
+  }
+  if (!tour) return <div className="boot" aria-busy="true" />;
+
+  return live ? (
+    <LiveRide tour={tour} route={route} initialMembers={members} onEnd={() => setLive(false)} />
+  ) : (
+    <Lobby tour={tour} route={route} members={members} onStart={() => setLive(true)} />
+  );
+}
+
+// ---------------- Lobi ----------------
+
+function Lobby({ tour, route, members, onStart }: { tour: Tour; route: TourRoute | null; members: Member[]; onStart(): void }) {
+  const { user, toast } = useApp();
+
+  async function share() {
+    const text = `Gabung tour "${tour.name}" di Brapp. Kode: ${tour.invite_code}`;
+    try {
+      if (navigator.share) await navigator.share({ title: 'Brapp', text, url: location.origin });
+      else {
+        await navigator.clipboard.writeText(`${text}\n${location.origin}`);
+        toast('Kode undangan disalin');
+      }
+    } catch {
+      /* dibatalkan pengguna */
+    }
+  }
+
+  async function leave() {
+    if (!confirm(`Keluar dari tour "${tour.name}"? Kamu perlu kode undangan untuk bergabung lagi.`)) return;
+    await api.leaveTour(tour.id);
+    toast('Kamu keluar dari tour');
+    navigate('/');
+  }
+
+  return (
+    <div className="page">
+      <main className="lobby">
+        <a className="back-link" href="#/">Beranda</a>
+        <h1 className="page-title">{tour.name}</h1>
+
+        <section className="invite">
+          <div>
+            <span className="field-label">Kode undangan</span>
+            <span className="invite-code">{tour.invite_code}</span>
+          </div>
+          <button className="btn btn-secondary" onClick={share}>Bagikan kode</button>
+        </section>
+
+        <RouteSummary tour={tour} route={route} />
+
+        <section>
+          <h2 className="section-title">Rombongan ({members.length}/6)</h2>
+          <ul className="roster roster-static">
+            {members.map((m) => (
+              <li key={m.id} className="rider">
+                <span className="rider-bike"><Bike user={m} size={20} /></span>
+                <span className="rider-main">
+                  <span className="rider-name">{m.id === user.id ? `${m.name} (kamu)` : m.name}</span>
+                  <span className="rider-sub">{m.bike_name || 'Motor belum diisi'}</span>
+                </span>
+                <span className={`status ${m.online ? 'status-on' : 'status-off'}`}>
+                  {m.online ? 'Sedang jalan' : 'Belum mulai'}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="checklist">
+          <h2 className="section-title">Sebelum berangkat</h2>
+          <ul>
+            <li>Pasang HP di holder dan sambungkan headset atau intercom helm lewat Bluetooth.</li>
+            <li>Izinkan mikrofon dan lokasi saat diminta browser.</li>
+            <li>Biarkan aplikasi tetap terbuka. Layar dijaga tetap menyala selama ride.</li>
+          </ul>
+        </section>
+
+        <div className="form-actions">
+          <button className="btn btn-primary btn-lg" onClick={onStart}>Mulai ride</button>
+          <button className="btn btn-quiet" onClick={leave}>Keluar dari tour</button>
+        </div>
+      </main>
+    </div>
+  );
+}
+
+// ---------------- Ride berjalan ----------------
+
+function LiveRide({ tour, route, initialMembers, onEnd }: { tour: Tour; route: TourRoute | null; initialMembers: Member[]; onEnd(): void }) {
+  const { user, toast } = useApp();
+  const [members, setMembers] = useState(initialMembers);
+  const [peerState, setPeerState] = useState<Record<number, PeerState>>({});
+  const [p2pPos, setP2pPos] = useState<Record<number, Position>>({});
+  const [speaking, setSpeaking] = useState<Record<number, boolean>>({});
+  const [myPos, setMyPos] = useState<Position | null>(null);
+  const [gpsError, setGpsError] = useState<string | null>(null);
+  const [micError, setMicError] = useState<string | null>(null);
+  const [link, setLink] = useState<LinkState>('online');
+  const [muted, setMuted] = useState(false);
+  const [camera, setCamera] = useState<CameraMode>('follow');
+  const [selected, setSelected] = useState<number | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(true);
+  const [reached, setReached] = useState(-1); // indeks titik rute terakhir yang sudah dilewati
+  const [now, setNow] = useState(Date.now() / 1000);
+
+  const transport = useRef<MeshTransport>();
+  const audios = useRef(new Map<number, { el: HTMLAudioElement; stopMeter(): void }>());
+
+  // Mulai: mic → transport → GPS → wake lock.
+  useEffect(() => {
+    let cancelled = false;
+    let watchId: number | null = null;
+    let wakeLock: WakeLockSentinel | null = null;
+    let stopMyMeter: (() => void) | null = null;
+    let localStream: MediaStream | null = null;
+    let lastSent = 0;
+    let lastPosted = 0;
+    let prev: Position | null = null;
+
+    const t = new MeshTransport(tour.id, user.id, {
+      members: setMembers,
+      link: (s) => {
+        setLink(s);
+        if (s === 'online') toast('Tersambung lagi');
+      },
+      peerState: (id, s) => setPeerState((st) => ({ ...st, [id]: s })),
+      peerPosition: (id, p) => setP2pPos((st) => ({ ...st, [id]: p })),
+      peerStream: (id, stream) => {
+        const old = audios.current.get(id);
+        if (old) {
+          old.stopMeter();
+          old.el.srcObject = null;
+          audios.current.delete(id);
+        }
+        if (!stream) {
+          setSpeaking((s) => ({ ...s, [id]: false }));
+          return;
+        }
+        const el = new Audio();
+        el.autoplay = true;
+        el.srcObject = stream;
+        void el.play().catch(() => {});
+        const stopMeter = watchSpeaking(stream, (on) => setSpeaking((s) => ({ ...s, [id]: on })));
+        audios.current.set(id, { el, stopMeter });
+      },
+    });
+    transport.current = t;
+
+    const onGps = (g: GeolocationPosition) => {
+      const c = g.coords;
+      const nowMs = Date.now();
+      let heading = prev?.heading ?? null;
+      if (c.heading != null && !Number.isNaN(c.heading) && (c.speed ?? 0) > 1) heading = c.heading;
+      else if (prev && distance(prev, { lat: c.latitude, lng: c.longitude }) > 8) heading = bearing(prev, { lat: c.latitude, lng: c.longitude });
+
+      const pos: Position = { lat: c.latitude, lng: c.longitude, heading, speed: c.speed, at: nowMs / 1000 };
+      const moved = prev ? distance(prev, pos) : Infinity;
+      if (!prev || moved > 4 || heading !== prev.heading) prev = pos;
+      setMyPos(pos);
+      setGpsError(null);
+
+      // Langsung ke rider lain (±1 detik sekali), cadangan ke server tiap 15 detik.
+      if (nowMs - lastSent > 1000 && (moved > 3 || nowMs - lastSent > 5000)) {
+        lastSent = nowMs;
+        t.sendPosition(pos);
+      }
+      if (nowMs - lastPosted > 15000) {
+        lastPosted = nowMs;
+        void api.position(tour.id, { lat: pos.lat, lng: pos.lng, heading: pos.heading, speed: pos.speed }).catch(() => {});
+      }
+    };
+
+    const requestWake = async () => {
+      try {
+        wakeLock = await navigator.wakeLock?.request('screen');
+      } catch {
+        /* tidak didukung atau baterai hemat */
+      }
+    };
+    const onVisible = () => document.visibilityState === 'visible' && void requestWake();
+
+    (async () => {
+      audioContext();
+      try {
+        localStream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
+        });
+        if (cancelled) return localStream.getTracks().forEach((tr) => tr.stop());
+        stopMyMeter = watchSpeaking(localStream, (on) => setSpeaking((s) => ({ ...s, [user.id]: on })));
+      } catch {
+        setMicError('Mikrofon tidak diizinkan. Kamu tetap bisa mendengar rombongan. Izinkan mikrofon di pengaturan browser lalu mulai ulang ride.');
+      }
+      if (cancelled) return;
+      await t.start(localStream);
+
+      if ('geolocation' in navigator) {
+        watchId = navigator.geolocation.watchPosition(
+          onGps,
+          (e) =>
+            setGpsError(
+              e.code === e.PERMISSION_DENIED
+                ? 'Lokasi tidak diizinkan. Rombongan tidak bisa melihat posisimu.'
+                : 'Sinyal GPS lemah. Posisi akan diperbarui saat sinyal kembali.',
+            ),
+          { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 },
+        );
+      } else {
+        setGpsError('Browser ini tidak mendukung GPS.');
+      }
+      await requestWake();
+      document.addEventListener('visibilitychange', onVisible);
+    })();
+
+    const clock = setInterval(() => setNow(Date.now() / 1000), 5000);
+
+    return () => {
+      cancelled = true;
+      clearInterval(clock);
+      t.stop();
+      if (watchId != null) navigator.geolocation.clearWatch(watchId);
+      document.removeEventListener('visibilitychange', onVisible);
+      void wakeLock?.release().catch(() => {});
+      stopMyMeter?.();
+      localStream?.getTracks().forEach((tr) => tr.stop());
+      for (const a of audios.current.values()) {
+        a.stopMeter();
+        a.el.srcObject = null;
+      }
+      audios.current.clear();
+    };
+  }, [tour.id, user.id, toast]);
+
+  const toggleMute = useCallback(() => {
+    setMuted((m) => {
+      transport.current?.setMuted(!m);
+      return !m;
+    });
+  }, []);
+
+  // Gabungkan posisi: P2P (paling baru) > server (cadangan).
+  const riders = useMemo(() => {
+    return members.map((m) => {
+      const isMe = m.id === user.id;
+      const server = m.position;
+      const direct = p2pPos[m.id];
+      const pos = isMe ? myPos : direct && (!server || direct.at >= server.at) ? direct : server;
+      const state: PeerState | 'me' = isMe ? 'me' : !m.online ? 'offline' : (peerState[m.id] ?? 'connecting');
+      const stale = !isMe && (!pos || now - pos.at > STALE_AFTER || state === 'offline');
+      const dist = !isMe && pos && myPos ? distance(myPos, pos) : null;
+      return { m, isMe, pos, state, stale, dist, speaking: !!speaking[m.id] };
+    });
+  }, [members, p2pPos, myPos, peerState, speaking, now, user.id]);
+
+  const pins: RiderPin[] = riders
+    .filter((r) => r.pos)
+    .map((r) => ({ member: r.m, pos: r.pos!, isMe: r.isMe, stale: r.stale, speaking: r.speaking }));
+
+  // Titik singgah berikutnya: proyeksikan posisi saya ke garis rute, lalu ambil titik pertama di depan.
+  // Kalau garis rute tidak ada, pakai titik yang belum pernah didekati (radius 300 m).
+  const stops = route?.stops ?? [];
+  const line = route?.route?.coords ?? null;
+  const stopOnLine = useMemo(() => (line ? stops.map((st) => nearestIndex(line, st)) : null), [route]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!myPos) return;
+    let next = reached;
+    if (line && stopOnLine) {
+      const me = nearestIndex(line, myPos);
+      const ahead = stopOnLine.findIndex((idx, i) => idx > me && distance(myPos, stops[i]) > 150);
+      next = (ahead === -1 ? stops.length : ahead) - 1;
+    } else {
+      stops.forEach((st, i) => {
+        if (i > next && distance(myPos, st) < 300) next = i;
+      });
+    }
+    if (next !== reached) setReached(next);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [myPos, route]);
+  const nextStop = stops[reached + 1] ?? null;
+  const selectedRider = riders.find((r) => r.m.id === selected) ?? null;
+
+  function select(id: number | null) {
+    setSelected(id);
+    setCamera(id == null ? 'free' : 'rider');
+  }
+
+  const sorted = [...riders].sort((a, b) => (a.isMe ? -1 : b.isMe ? 1 : (a.dist ?? 1e9) - (b.dist ?? 1e9)));
+  const talkers = riders.filter((r) => r.speaking && !r.isMe).map((r) => r.m.name);
+
+  function end() {
+    onEnd();
+  }
+
+  return (
+    <div className="ride">
+      <RideMap
+        pins={pins}
+        camera={camera}
+        focusId={selected}
+        route={route}
+        nextStopIndex={nextStop ? reached + 1 : -1}
+        onUserPan={() => setCamera('free')}
+        onSelect={select}
+      />
+
+      {selectedRider && (
+        <RiderCard rider={selectedRider} me={myPos} nextStop={nextStop} now={now} onClose={() => select(null)} />
+      )}
+
+      <div className="ride-top">
+        <button className="btn btn-float" onClick={end}>Selesai</button>
+        <div className="ride-title">
+          <strong>{tour.name}</strong>
+          <span className={link === 'online' ? 'link-ok' : 'link-bad'}>
+            {link === 'online' ? `Kode ${tour.invite_code}` : 'Internet terputus, menyambung ulang…'}
+          </span>
+        </div>
+      </div>
+
+      <aside className={`sheet ${sheetOpen ? '' : 'is-collapsed'}`} aria-label="Rombongan dan intercom">
+        <button
+          type="button"
+          className="sheet-toggle"
+          onClick={() => setSheetOpen((o) => !o)}
+          aria-expanded={sheetOpen}
+          aria-controls="sheet-more"
+        >
+          <span className="sheet-handle" aria-hidden="true" />
+          <span className="sheet-toggle-text">{sheetOpen ? 'Sembunyikan panel' : `Tampilkan rombongan (${riders.length})`}</span>
+        </button>
+
+        <div className="console">
+          <button
+            className={`mic ${muted ? 'mic-off' : 'mic-on'} ${speaking[user.id] && !muted ? 'mic-talking' : ''}`}
+            onClick={toggleMute}
+            disabled={!!micError}
+            aria-pressed={!muted}
+          >
+            <MicIcon off={muted || !!micError} />
+            <span className="mic-text">
+              <strong>{micError ? 'Mic tidak aktif' : muted ? 'Mic mati' : 'Mic aktif'}</strong>
+              <span>{micError ? 'Hanya mendengar' : muted ? 'Ketuk untuk bicara' : 'Ketuk untuk mematikan'}</span>
+            </span>
+          </button>
+
+          <div className="speedo" aria-label="Kecepatan kamu">
+            <span className="speedo-value">{formatSpeed(myPos?.speed)}</span>
+            <span className="speedo-unit">km/jam</span>
+          </div>
+        </div>
+
+        <div id="sheet-more" className="sheet-more" hidden={!sheetOpen}>
+        <div className="talk-line" aria-live="polite">
+          {talkers.length > 0 ? <span className="talking">{talkers.join(', ')} bicara</span> : <span>&nbsp;</span>}
+          <div className="cam-switch" role="group" aria-label="Tampilan peta">
+            <button aria-pressed={camera === 'follow'} onClick={() => { setSelected(null); setCamera('follow'); }}>Ikuti saya</button>
+            <button aria-pressed={camera === 'fit'} onClick={() => { setSelected(null); setCamera('fit'); }}>Semua</button>
+          </div>
+        </div>
+
+        {(micError || gpsError) && <p className="notice">{micError ?? gpsError}</p>}
+
+        {nextStop && (
+          <p className="next-stop">
+            <span className="next-stop-num">{reached + 2}</span>
+            <span>
+              <strong>{nextStop.name}</strong>
+              <span className="muted">
+                {kindLabel(nextStop.kind)}
+                {myPos ? `, ${formatDistance(distance(myPos, nextStop))} garis lurus` : ''}
+              </span>
+            </span>
+          </p>
+        )}
+
+        <ul className="roster">
+          {sorted.map((r) => (
+            <li
+              key={r.m.id}
+              className={`rider rider-button ${r.speaking ? 'is-speaking' : ''} ${selected === r.m.id ? 'is-selected' : ''}`}
+              onClick={() => r.pos && select(r.m.id)}
+              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && r.pos && (e.preventDefault(), select(r.m.id))}
+              tabIndex={r.pos ? 0 : -1}
+              aria-label={`Lihat detail ${r.isMe ? 'kamu' : r.m.name}`}
+            >
+              <span className="rider-bike"><Bike user={r.m} size={20} /></span>
+              <span className="rider-main">
+                <span className="rider-name">
+                  {r.isMe ? 'Kamu' : r.m.name} <Plate text={r.m.plate} />
+                </span>
+                <span className="rider-sub">{riderStatus(r.state, r.pos, now)}</span>
+              </span>
+              <span className="rider-dist">
+                {r.isMe ? '' : r.dist != null ? formatDistance(r.dist) : '–'}
+              </span>
+            </li>
+          ))}
+        </ul>
+        </div>
+      </aside>
+    </div>
+  );
+}
+
+function riderStatus(state: PeerState | 'me', pos: Position | null, now: number): string {
+  const speed = pos?.speed != null ? `, ${formatSpeed(pos.speed)} km/jam` : '';
+  switch (state) {
+    case 'me':
+      return pos ? `GPS aktif${speed}` : 'Mencari sinyal GPS…';
+    case 'connected':
+      return `Terhubung${speed}`;
+    case 'connecting':
+      return 'Menyambungkan suara…';
+    case 'reconnecting':
+      return 'Sinyal lemah, menyambung ulang…';
+    case 'offline':
+      return pos ? `Offline, terakhir ${formatAgo(pos.at, now)}` : 'Offline';
+  }
+}
+
+/** Indeks titik garis rute yang paling dekat dengan posisi. */
+function nearestIndex(line: [number, number][], p: { lat: number; lng: number }): number {
+  let best = 0;
+  let bestD = Infinity;
+  const k = Math.cos((p.lat * Math.PI) / 180);
+  for (let i = 0; i < line.length; i++) {
+    const dx = (line[i][0] - p.lng) * k;
+    const dy = line[i][1] - p.lat;
+    const d = dx * dx + dy * dy;
+    if (d < bestD) {
+      bestD = d;
+      best = i;
+    }
+  }
+  return best;
+}
+
+const COMPASS = ['utara', 'timur laut', 'timur', 'tenggara', 'selatan', 'barat daya', 'barat', 'barat laut'];
+const compass = (deg: number) => COMPASS[Math.round(((deg % 360) + 360) % 360 / 45) % 8];
+
+type Rider = {
+  m: Member;
+  isMe: boolean;
+  pos: Position | null;
+  state: PeerState | 'me';
+  stale: boolean;
+  dist: number | null;
+  speaking: boolean;
+};
+
+function RiderCard({ rider, me, nextStop, now, onClose }: {
+  rider: Rider;
+  me: Position | null;
+  nextStop: TourRoute['stops'][number] | null;
+  now: number;
+  onClose(): void;
+}) {
+  const { m, pos } = rider;
+  const toNext = pos && nextStop ? distance(pos, nextStop) : null;
+  return (
+    <section className="rider-card" aria-label={`Detail ${m.name}`}>
+      <header className="rider-card-head">
+        <span className="rider-card-bike"><Bike user={m} size={30} /></span>
+        <div className="rider-card-id">
+          <strong>{rider.isMe ? `${m.name} (kamu)` : m.name} <Plate text={m.plate} /></strong>
+          <span>{m.bike_name || 'Motor belum diisi'}</span>
+        </div>
+        <button className="icon-btn" onClick={onClose} aria-label="Tutup detail">✕</button>
+      </header>
+
+      <dl className="rider-card-stats">
+        <div className="stat-speed">
+          <dt>Kecepatan</dt>
+          <dd>{rider.stale ? '–' : formatSpeed(pos?.speed)}<small>km/jam</small></dd>
+        </div>
+        <div>
+          <dt>{rider.isMe ? 'Arah' : 'Jarak dari kamu'}</dt>
+          <dd>
+            {rider.isMe
+              ? pos?.heading != null ? compass(pos.heading) : '–'
+              : rider.dist != null ? formatDistance(rider.dist) : me ? '–' : 'GPS kamu belum aktif'}
+          </dd>
+        </div>
+        {!rider.isMe && (
+          <div>
+            <dt>Arah</dt>
+            <dd>{pos?.heading != null ? `Ke ${compass(pos.heading)}` : '–'}</dd>
+          </div>
+        )}
+        {nextStop && (
+          <div>
+            <dt>Ke {nextStop.name}</dt>
+            <dd>{toNext != null ? formatDistance(toNext) : '–'}</dd>
+          </div>
+        )}
+      </dl>
+      <p className="rider-card-foot">
+        <span>{riderStatus(rider.state, pos, now)}</span>
+        {pos && <span>Posisi diperbarui {formatAgo(pos.at, now)}</span>}
+      </p>
+    </section>
+  );
+}
+
+function MicIcon({ off }: { off: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+      <rect x="9" y="3" width="6" height="11" rx="3" fill={off ? 'none' : 'currentColor'} />
+      <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+      {off && <path d="M4 4l16 16" />}
+    </svg>
+  );
+}
+
+function RouteSummary({ tour, route }: { tour: Tour; route: TourRoute | null }) {
+  const stops = route?.stops ?? [];
+  const href = `#/tour/${tour.id}/rute`;
+  if (stops.length < 2) {
+    return (
+      <section className="route-summary is-empty">
+        <div>
+          <h2 className="section-title">Rute</h2>
+          <p className="muted">
+            {tour.is_owner ? 'Tentukan titik kumpul, tempat singgah, dan tujuan supaya rombongan tahu rencananya.' : 'Pembuat tour belum mengatur rute.'}
+          </p>
+        </div>
+        {tour.is_owner && <a className="btn btn-secondary" href={href}>Atur rute</a>}
+      </section>
+    );
+  }
+  const first = stops[0];
+  const last = stops[stops.length - 1];
+  const middle = stops.length - 2;
+  return (
+    <section className="route-summary">
+      <div>
+        <h2 className="section-title">Rute</h2>
+        <p className="route-ends">
+          <strong>{first.name}</strong>
+          <span aria-hidden="true" className="route-arrow" />
+          <strong>{last.name}</strong>
+        </p>
+        <p className="muted">
+          {route?.route ? `${formatKm(route.route.distance)}, sekitar ${formatDuration(route.route.duration)} di jalan` : 'Jarak belum dihitung'}
+          {middle > 0 ? `, ${middle} tempat singgah` : ''}
+          {route?.depart_at ? `. Berangkat ${formatDay(route.depart_at)} ${formatClock(route.depart_at)}.` : '.'}
+        </p>
+      </div>
+      <a className="btn btn-secondary" href={href}>{tour.is_owner ? 'Ubah rute' : 'Lihat itinerary'}</a>
+    </section>
+  );
+}
