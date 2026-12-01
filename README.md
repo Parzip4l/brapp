@@ -61,12 +61,18 @@ Buka http://localhost:5173. Untuk menguji dua rider di satu laptop, buka tab ked
 
 ## Deploy lewat Git (cPanel "Git Version Control")
 
-Hasil build frontend (`frontend/dist`) ikut di-commit, karena cPanel tidak bisa menjalankan `npm run build`. Jadi setiap kali mengubah frontend, jalankan `npm run build` di laptop sebelum commit.
+Cara paling sederhana: clone repo **langsung ke Document Root** domain/subdomain (misalnya folder `brapp.gm-tekno.com`). File `.htaccess` di root repo akan:
+- menyajikan aplikasi dari `frontend/dist`,
+- meneruskan `/api` ke PHP dan `/uploads` ke folder ikon,
+- memblokir semua isi repo lain (`.git`, `dev`, `database`, kode sumber) dari publik,
+- memaksa HTTPS.
 
-1. Di cPanel buka **Git Version Control** → **Create** → aktifkan **Clone a Repository**, isi URL repo, dan simpan di folder di luar `public_html` (misalnya `repositories/brapp`).
-2. Kalau repo-nya private, tambahkan SSH key cPanel sebagai *deploy key* di GitHub (Settings → Deploy keys), lalu clone memakai URL SSH (`git@github.com:...`).
-3. Buka **Manage** → tab **Pull or Deploy** → **Update from Remote**, lalu **Deploy HEAD Commit**. File `.cpanel.yml` menyalin frontend, `api/`, dan `uploads/` ke `public_html`.
-4. Pertama kali saja: buat `public_html/api/config.php` dari `config.example.php`, lalu import database (langkah 2 dan 5 di atas). Deploy berikutnya tidak menimpa `config.php`.
+Hasil build frontend (`frontend/dist`) ikut di-commit karena cPanel tidak bisa menjalankan `npm run build`. Jadi setiap kali mengubah frontend, jalankan `npm run build` di laptop sebelum commit.
+
+Langkah:
+1. **Git Version Control** → **Create** → Clone URL repo, Repository Path = Document Root subdomain.
+2. Pertama kali saja: buat `api/config.php` dari `api/config.example.php`, lalu import database (langkah 2 dan 5 di atas). `config.php` dan ikon upload tidak ikut di Git, jadi tidak tertimpa saat update.
+3. Update berikutnya: **Manage** → **Pull or Deploy** → **Update from Remote**. Tombol "Deploy HEAD Commit" tidak perlu dipakai (`.cpanel.yml` sengaja tidak melakukan apa-apa).
 
 ## Batasan yang perlu diketahui
 

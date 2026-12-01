@@ -1,0 +1,42 @@
+# Dipakai saat repo di-clone langsung ke Document Root domain/subdomain di cPanel.
+# - Halaman aplikasi disajikan dari frontend/dist
+# - /api diteruskan ke PHP (lihat api/.htaccess), /uploads untuk ikon rider
+# - Semua file repo lain (kode sumber, .git, database, dev) diblokir dari publik
+
+Options -Indexes
+DirectoryIndex index.html index.php
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+
+  # Paksa HTTPS (mikrofon & GPS di browser HP hanya jalan lewat HTTPS)
+  RewriteCond %{HTTPS} !=on
+  RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+  RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1)(:\d+)?$
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+
+  # Blokir isi repo yang bukan untuk publik
+  RewriteRule ^(\.git|\.github|\.claude|dev|database|node_modules)(/|$) - [F,L]
+  RewriteRule ^frontend/(?!dist/) - [F,L]
+  RewriteRule ^(README\.md|\.cpanel\.yml|\.gitignore|\.htaccess)$ - [F,L]
+
+  # API PHP dan folder upload dilayani apa adanya
+  RewriteRule ^(api|uploads)(/|$) - [L]
+
+  # Sudah diarahkan ke hasil build: berhenti di sini
+  RewriteRule ^frontend/dist/ - [L]
+
+  # Selain itu, ambil dari hasil build frontend
+  RewriteRule ^$ frontend/dist/index.html [L]
+  RewriteRule ^(.+)$ frontend/dist/$1 [L]
+</IfModule>
+
+# Jangan cache index.html supaya update langsung terasa; aset ber-hash boleh di-cache lama.
+<IfModule mod_headers.c>
+  <FilesMatch "index\.html$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+  <FilesMatch "\.(js|css)$">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+</IfModule>
