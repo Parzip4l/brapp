@@ -138,6 +138,7 @@ export type DueStatus = 'unpaid' | 'claimed' | 'verified';
 export interface DuePayment {
   user_id: number;
   status: 'claimed' | 'verified';
+  amount: number;
   claimed_at: number | null;
   verified_at: number | null;
 }
@@ -145,7 +146,7 @@ export interface DuePayment {
 export interface TourDue {
   id: number;
   title: string;
-  amount: number;
+  amount: number; // 0 = nominal bebas/dinamis per rider
   note: string;
   created_at: number;
   payments: DuePayment[];

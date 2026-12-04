@@ -1,14 +1,18 @@
 import { useState, type FormEvent } from 'react';
 import { useApp } from '../App';
 import { api } from '../lib/api';
-import type { DueStatus, Member, Tour, TourDue } from '../lib/types';
+import type { DuePayment, DueStatus, Member, Tour, TourDue } from '../lib/types';
 import { Bike } from './Bike';
 
 const rpFmt = new Intl.NumberFormat('id-ID');
 export const formatRp = (n: number) => `Rp ${rpFmt.format(n)}`;
 
+function findPayment(due: TourDue, userId: number): DuePayment | undefined {
+  return due.payments.find((p) => p.user_id === userId);
+}
+
 function paymentStatus(due: TourDue, userId: number): DueStatus {
-  return due.payments.find((p) => p.user_id === userId)?.status ?? 'unpaid';
+  return findPayment(due, userId)?.status ?? 'unpaid';
 }
 
 export function TourDues({
@@ -25,15 +29,30 @@ export function TourDues({
   const { user, toast } = useApp();
   const [adding, setAdding] = useState(false);
   const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [draftAmounts, setDraftAmounts] = useState<Record<string, string>>({});
 
-  const myUnpaidTotal = dues.reduce((sum, d) => (paymentStatus(d, user.id) === 'unpaid' ? sum + d.amount : sum), 0);
+  const myUnpaidCount = dues.filter((d) => paymentStatus(d, user.id) === 'unpaid').length;
   const myClaimedCount = dues.filter((d) => paymentStatus(d, user.id) === 'claimed').length;
+
+  function parseDraft(key: string, fallback: number): number {
+    if (key in draftAmounts) return Number(draftAmounts[key].replace(/[^0-9]/g, '')) || 0;
+    return fallback;
+  }
+
+  function setDraft(key: string, raw: string) {
+    setDraftAmounts((cur) => ({ ...cur, [key]: raw.replace(/[^0-9]/g, '') }));
+  }
 
   async function toggleClaim(due: TourDue, claimed: boolean) {
     const k = `claim-${due.id}`;
+    const amt = claimed ? parseDraft(k, due.amount) : undefined;
+    if (claimed && (!amt || amt <= 0)) {
+      toast('Masukkan nominal yang kamu bayar dulu');
+      return;
+    }
     setBusyKey(k);
     try {
-      const r = await api.claimDue(tour.id, due.id, claimed);
+      const r = await api.claimDue(tour.id, due.id, claimed, amt);
       onChange(r.dues);
       toast(claimed ? 'Konfirmasi bayar dikirim ke pembuat tour' : 'Konfirmasi bayar dibatalkan');
     } catch (e) {
@@ -45,9 +64,11 @@ export function TourDues({
 
   async function toggleVerify(due: TourDue, member: Member, paid: boolean) {
     const k = `verify-${due.id}-${member.id}`;
+    const existing = findPayment(due, member.id);
+    const amt = paid ? parseDraft(k, existing?.amount || due.amount) : undefined;
     setBusyKey(k);
     try {
-      const r = await api.verifyDue(tour.id, due.id, member.id, paid);
+      const r = await api.verifyDue(tour.id, due.id, member.id, paid, amt);
       onChange(r.dues);
       toast(paid ? `${member.name} ditandai sudah bayar` : `Verifikasi ${member.name} dibatalkan`);
     } catch (e) {
@@ -58,7 +79,7 @@ export function TourDues({
   }
 
   async function removeDue(due: TourDue) {
-    if (!confirm(`Hapus iuran "${due.title}" (${formatRp(due.amount)})?`)) return;
+    if (!confirm(`Hapus iuran "${due.title}"?`)) return;
     const k = `del-${due.id}`;
     setBusyKey(k);
     try {
@@ -83,13 +104,13 @@ export function TourDues({
         )}
       </div>
 
-      {!tour.is_owner && myUnpaidTotal > 0 && (
+      {!tour.is_owner && myUnpaidCount > 0 && (
         <p className="due-alert" role="status">
-          <strong>Kamu perlu membayar iuran {formatRp(myUnpaidTotal)}.</strong> Setelah transfer/bayar, ketuk tombol{' '}
+          <strong>Kamu punya {myUnpaidCount} iuran yang belum dibayar.</strong> Masukkan nominal yang kamu bayar lalu ketuk{' '}
           <em>Saya sudah bayar</em> supaya pembuat tour bisa memverifikasi.
         </p>
       )}
-      {!tour.is_owner && myUnpaidTotal === 0 && myClaimedCount > 0 && (
+      {!tour.is_owner && myUnpaidCount === 0 && myClaimedCount > 0 && (
         <p className="due-alert is-waiting" role="status">
           Pembayaranmu sedang menunggu verifikasi dari pembuat tour.
         </p>
@@ -116,17 +137,25 @@ export function TourDues({
       ) : (
         <div className="dues-list">
           {dues.map((due) => {
+            const paidPayments = due.payments.filter((p) => p.status === 'verified');
             const paidCount = members.filter((m) => paymentStatus(due, m.id) === 'verified').length;
             const claimedCount = members.filter((m) => paymentStatus(due, m.id) === 'claimed').length;
-            const collected = paidCount * due.amount;
-            const myStatus = paymentStatus(due, user.id);
+            const collected = paidPayments.reduce((sum, p) => sum + (p.amount > 0 ? p.amount : due.amount), 0);
+            const myPay = findPayment(due, user.id);
+            const myStatus: DueStatus = myPay?.status ?? 'unpaid';
+            const claimKey = `claim-${due.id}`;
+            const myDraftAmt = parseDraft(claimKey, due.amount);
 
             return (
               <article key={due.id} className="due-card">
                 <header className="due-card-head">
                   <div className="due-card-title">
                     <h3>{due.title}</h3>
-                    <span className="due-amount">{formatRp(due.amount)} <small>/ rider</small></span>
+                    {due.amount > 0 ? (
+                      <span className="due-amount">{formatRp(due.amount)} <small>/ rider (patokan)</small></span>
+                    ) : (
+                      <span className="due-flex-tag">Nominal dinamis per rider</span>
+                    )}
                   </div>
                   {tour.is_owner && (
                     <button
@@ -144,7 +173,7 @@ export function TourDues({
 
                 <p className="due-meta">
                   <span>{paidCount}/{members.length} rider lunas</span>
-                  <span>Terkumpul {formatRp(collected)}</span>
+                  <span>Terkumpul <strong>{formatRp(collected)}</strong></span>
                   {tour.is_owner && claimedCount > 0 && (
                     <span className="due-pending-tag">{claimedCount} menunggu verifikasi</span>
                   )}
@@ -152,22 +181,39 @@ export function TourDues({
 
                 {!tour.is_owner && (
                   <div className="due-my-bar">
-                    <StatusBadge status={myStatus} />
+                    <div className="due-my-status">
+                      <StatusBadge status={myStatus} />
+                      {myPay && myPay.amount > 0 && (
+                        <span className="due-paid-val">{formatRp(myPay.amount)}</span>
+                      )}
+                    </div>
                     {myStatus === 'unpaid' && (
-                      <button
-                        type="button"
-                        className="btn btn-primary btn-sm"
-                        disabled={busyKey === `claim-${due.id}`}
-                        onClick={() => toggleClaim(due, true)}
-                      >
-                        Saya sudah bayar
-                      </button>
+                      <div className="due-pay-controls">
+                        <label className="due-amt-box">
+                          <span>Rp</span>
+                          <input
+                            value={myDraftAmt ? rpFmt.format(myDraftAmt) : ''}
+                            onChange={(e) => setDraft(claimKey, e.target.value)}
+                            placeholder="Nominal"
+                            inputMode="numeric"
+                            aria-label="Nominal yang dibayar"
+                          />
+                        </label>
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          disabled={busyKey === claimKey}
+                          onClick={() => toggleClaim(due, true)}
+                        >
+                          Saya sudah bayar
+                        </button>
+                      </div>
                     )}
                     {myStatus === 'claimed' && (
                       <button
                         type="button"
                         className="btn btn-quiet btn-sm"
-                        disabled={busyKey === `claim-${due.id}`}
+                        disabled={busyKey === claimKey}
                         onClick={() => toggleClaim(due, false)}
                       >
                         Batalkan
@@ -179,34 +225,56 @@ export function TourDues({
                 {tour.is_owner ? (
                   <ul className="due-members">
                     {members.map((m) => {
-                      const st = paymentStatus(due, m.id);
-                      const busy = busyKey === `verify-${due.id}-${m.id}`;
+                      const pay = findPayment(due, m.id);
+                      const st: DueStatus = pay?.status ?? 'unpaid';
+                      const vKey = `verify-${due.id}-${m.id}`;
+                      const busy = busyKey === vKey;
+                      const draftVal = parseDraft(vKey, pay?.amount || due.amount);
                       return (
                         <li key={m.id} className={`due-member is-${st}`}>
                           <span className="rider-bike"><Bike user={m} size={18} /></span>
                           <span className="due-member-main">
                             <span className="due-member-name">{m.id === user.id ? `${m.name} (kamu)` : m.name}</span>
-                            <StatusBadge status={st} />
+                            <span className="due-member-meta">
+                              <StatusBadge status={st} />
+                              {st === 'verified' && pay && pay.amount > 0 && (
+                                <span className="due-paid-val">{formatRp(pay.amount)}</span>
+                              )}
+                            </span>
                           </span>
-                          {st === 'verified' ? (
-                            <button
-                              type="button"
-                              className="btn btn-quiet btn-sm"
-                              disabled={busy}
-                              onClick={() => toggleVerify(due, m, false)}
-                            >
-                              Batalkan
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              className={`btn btn-sm ${st === 'claimed' ? 'btn-primary' : 'btn-secondary'}`}
-                              disabled={busy}
-                              onClick={() => toggleVerify(due, m, true)}
-                            >
-                              Verifikasi lunas
-                            </button>
-                          )}
+                          <div className="due-member-act">
+                            {st === 'verified' ? (
+                              <button
+                                type="button"
+                                className="btn btn-quiet btn-sm"
+                                disabled={busy}
+                                onClick={() => toggleVerify(due, m, false)}
+                              >
+                                Batalkan
+                              </button>
+                            ) : (
+                              <>
+                                <label className="due-amt-box is-mini">
+                                  <span>Rp</span>
+                                  <input
+                                    value={draftVal ? rpFmt.format(draftVal) : ''}
+                                    onChange={(e) => setDraft(vKey, e.target.value)}
+                                    placeholder="0"
+                                    inputMode="numeric"
+                                    aria-label={`Nominal ${m.name}`}
+                                  />
+                                </label>
+                                <button
+                                  type="button"
+                                  className={`btn btn-sm ${st === 'claimed' ? 'btn-primary' : 'btn-secondary'}`}
+                                  disabled={busy}
+                                  onClick={() => toggleVerify(due, m, true)}
+                                >
+                                  Verifikasi
+                                </button>
+                              </>
+                            )}
+                          </div>
                         </li>
                       );
                     })}
@@ -216,12 +284,14 @@ export function TourDues({
                     <summary>Lihat status anggota ({paidCount}/{members.length} lunas)</summary>
                     <ul className="due-members">
                       {members.map((m) => {
-                        const st = paymentStatus(due, m.id);
+                        const pay = findPayment(due, m.id);
+                        const st: DueStatus = pay?.status ?? 'unpaid';
                         return (
                           <li key={m.id} className={`due-member is-${st}`}>
                             <span className="rider-bike"><Bike user={m} size={18} /></span>
                             <span className="due-member-main">
                               <span className="due-member-name">{m.id === user.id ? `${m.name} (kamu)` : m.name}</span>
+                              {pay && pay.amount > 0 && <span className="due-paid-val">{formatRp(pay.amount)}</span>}
                             </span>
                             <StatusBadge status={st} />
                           </li>
@@ -265,7 +335,6 @@ function CreateDueForm({
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!title.trim()) return setError('Nama iuran wajib diisi.');
-    if (amount <= 0) return setError('Nominal iuran harus lebih dari Rp 0.');
     setBusy(true);
     setError(null);
     try {
@@ -284,27 +353,27 @@ function CreateDueForm({
         <input
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          placeholder="Mis. Penginapan & makan bersama"
+          placeholder="Mis. Patungan penginapan & makan"
           maxLength={100}
           required
         />
       </label>
       <label className="field">
-        <span>Nominal per rider (Rp)</span>
+        <span>Nominal patokan (Rp, opsional)</span>
         <input
           value={amount ? rpFmt.format(amount) : ''}
           onChange={(e) => setAmountRaw(e.target.value)}
-          placeholder="150.000"
+          placeholder="Kosongkan jika bebas / beda tiap rider"
           inputMode="numeric"
-          required
         />
+        <small>Kosongkan kalau nominal tiap rider berbeda. Rider bisa mengisi nominalnya sendiri saat konfirmasi bayar.</small>
       </label>
       <label className="field">
         <span>Catatan / rekening (opsional)</span>
         <input
           value={note}
           onChange={(e) => setNote(e.target.value)}
-          placeholder="Mis. Transfer BCA 1234567890 a.n. Budi sebelum Jumat"
+          placeholder="Mis. Transfer BCA 1234567890 a.n. Budi"
           maxLength={300}
         />
       </label>

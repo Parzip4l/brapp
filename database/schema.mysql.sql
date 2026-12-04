@@ -138,6 +138,7 @@ CREATE TABLE tour_due_payments (
   due_id      INT UNSIGNED NOT NULL,
   user_id     INT UNSIGNED NOT NULL,
   status      VARCHAR(16)  NOT NULL DEFAULT 'unpaid',
+  amount      INT UNSIGNED NOT NULL DEFAULT 0,
   claimed_at  INT UNSIGNED NULL,
   verified_at INT UNSIGNED NULL,
   PRIMARY KEY (due_id, user_id),

@@ -119,6 +119,7 @@ CREATE TABLE IF NOT EXISTS tour_due_payments (
   due_id      INTEGER NOT NULL REFERENCES tour_dues(id) ON DELETE CASCADE,
   user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   status      TEXT NOT NULL DEFAULT 'unpaid',
+  amount      INTEGER NOT NULL DEFAULT 0,
   claimed_at  INTEGER NULL,
   verified_at INTEGER NULL,
   PRIMARY KEY (due_id, user_id)

@@ -104,6 +104,41 @@ export async function fetchRoute(stops: Stop[], signal?: AbortSignal): Promise<{
   };
 }
 
+/** Hitung rute jalan motor (non-tol) dari posisi sekarang menuju titik sambung di rute utama. */
+export async function fetchApproachRoute(
+  from: { lat: number; lng: number },
+  to: { lat: number; lng: number },
+  signal?: AbortSignal,
+): Promise<RouteLine> {
+  const body = {
+    locations: [
+      { lat: +from.lat.toFixed(6), lon: +from.lng.toFixed(6), type: 'break' },
+      { lat: +to.lat.toFixed(6), lon: +to.lng.toFixed(6), type: 'break' },
+    ],
+    costing: 'motorcycle',
+    costing_options: { motorcycle: { use_tolls: 0 } },
+    units: 'kilometers',
+    directions_type: 'none',
+  };
+  const res = await fetch(VALHALLA_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    signal,
+  });
+  const data = await res.json();
+  const trip = data.trip;
+  if (!res.ok || !trip?.legs?.length) {
+    throw new Error('Gagal menghitung rute kembali.');
+  }
+  const coords = decodePolyline(trip.legs[0].shape);
+  return {
+    coords,
+    distance: Math.round(trip.summary.length * 1000),
+    duration: Math.round(trip.summary.time),
+  };
+}
+
 export interface Place {
   name: string;
   detail: string;

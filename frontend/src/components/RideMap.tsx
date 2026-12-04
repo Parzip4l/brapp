@@ -2,7 +2,7 @@ import maplibregl from 'maplibre-gl';
 import { useEffect, useRef } from 'react';
 import { bikeSvg } from '../lib/bikes';
 import { formatSpeed, lerpAngle } from '../lib/geo';
-import { mapStyle, setRouteLine, stopMarkerEl, switchMapTheme, whenReady } from '../lib/mapRoute';
+import { mapStyle, setRerouteLine, setRouteLine, stopMarkerEl, switchMapTheme, whenReady } from '../lib/mapRoute';
 import { useTheme } from '../lib/theme';
 import type { Member, Position, TourRoute } from '../lib/types';
 
@@ -32,12 +32,14 @@ interface Props {
   camera: CameraMode;
   focusId: number | null;
   route: TourRoute | null;
+  rerouteCoords?: [number, number][] | null;
   nextStopIndex: number;
+  sheetOpen?: boolean;
   onUserPan(): void;
   onSelect(id: number): void;
 }
 
-export function RideMap({ pins, camera, focusId, route, nextStopIndex, onUserPan, onSelect }: Props) {
+export function RideMap({ pins, camera, focusId, route, rerouteCoords = null, nextStopIndex, sheetOpen = true, onUserPan, onSelect }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map>();
   const anims = useRef(new Map<number, Anim>());
@@ -48,6 +50,8 @@ export function RideMap({ pins, camera, focusId, route, nextStopIndex, onUserPan
   const themeRef = useRef(theme);
   const routeRef = useRef(route);
   routeRef.current = route;
+  const rerouteRef = useRef(rerouteCoords);
+  rerouteRef.current = rerouteCoords;
   const cb = useRef({ onUserPan, onSelect });
   cb.current = { onUserPan, onSelect };
 
@@ -110,12 +114,24 @@ export function RideMap({ pins, camera, focusId, route, nextStopIndex, onUserPan
     stopMarkers.current.forEach((mk) => mk.getElement().setAttribute('aria-label', mk.getElement().dataset.label ?? ''));
   }, [route, nextStopIndex]);
 
+  // Garis pengarah otomatis kembali ke rute saat rider berada di luar rute utama.
+  useEffect(() => {
+    const m = map.current;
+    if (!m) return;
+    whenReady(m, () => setRerouteLine(m, rerouteCoords, themeRef.current));
+  }, [rerouteCoords]);
+
   // Siang ↔ malam: ganti gaya peta tanpa membuat ulang peta & marker.
   useEffect(() => {
     const m = map.current;
     if (!m || themeRef.current === theme) return;
     themeRef.current = theme;
-    switchMapTheme(m, theme, () => routeRef.current?.route?.coords ?? null);
+    switchMapTheme(
+      m,
+      theme,
+      () => routeRef.current?.route?.coords ?? null,
+      () => rerouteRef.current,
+    );
   }, [theme]);
 
   // Sinkronkan marker rider dengan data terbaru.
@@ -209,6 +225,8 @@ export function RideMap({ pins, camera, focusId, route, nextStopIndex, onUserPan
     }
   }, [pins, focusId]);
 
+  const applyCamRef = useRef<() => void>(() => {});
+
   // Kamera: ikuti saya, ikuti rider terpilih, atau tampilkan seluruh rombongan.
   useEffect(() => {
     const m = map.current;
@@ -216,16 +234,23 @@ export function RideMap({ pins, camera, focusId, route, nextStopIndex, onUserPan
     const apply = () => {
       const ps = pinsRef.current;
       if (!ps.length) return;
-      // Sisakan ruang untuk panel rider: di bawah (HP) atau di kiri (layar lebar).
-      const narrow = window.innerWidth < 900;
-      const padding = narrow
-        ? { top: 84, bottom: Math.round(window.innerHeight * 0.38), left: 40, right: 40 }
-        : { top: 84, bottom: 60, left: 420, right: 60 };
-      // Ukur panel bawah & kartu detail yang benar-benar tampil, supaya rider tetap di ruang kosong.
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const narrow = w < 900;
+      const topBar = document.querySelector('.ride-top')?.getBoundingClientRect();
       const sheet = document.querySelector('.sheet')?.getBoundingClientRect();
-      if (narrow && sheet) padding.bottom = Math.max(60, Math.round(window.innerHeight - sheet.top + 36));
       const card = document.querySelector('.rider-card')?.getBoundingClientRect();
-      if (camera === 'rider' && card) padding.top = Math.round(card.bottom + 36);
+
+      const padding = {
+        top: topBar && topBar.height > 0 ? Math.round(topBar.bottom + 16) : 72,
+        bottom: narrow && sheet && sheet.height > 0 ? Math.max(24, Math.round(h - sheet.top + 16)) : 24,
+        left: !narrow && sheet && sheet.height > 0 ? Math.round(sheet.right + 16) : 24,
+        right: 24,
+      };
+      if (camera === 'rider' && card && card.height > 0) padding.top = Math.round(card.bottom + 16);
+      if (padding.top + padding.bottom > h - 80) padding.bottom = Math.max(16, h - 80 - padding.top);
+      if (padding.left + padding.right > w - 80) padding.left = Math.max(16, w - 80 - padding.right);
+
       if (camera === 'follow' || camera === 'rider') {
         const target = camera === 'rider' ? ps.find((p) => p.member.id === focusId) : ps.find((p) => p.isMe) ?? ps[0];
         if (!target) return;
@@ -237,16 +262,19 @@ export function RideMap({ pins, camera, focusId, route, nextStopIndex, onUserPan
         m.fitBounds(b, { padding, maxZoom: 16, bearing: 0, pitch: 0, duration: 800 });
       }
     };
-    apply();
+    applyCamRef.current = apply;
+    const raf = requestAnimationFrame(apply);
     const timer = setInterval(apply, 2500);
-    return () => clearInterval(timer);
-  }, [camera, focusId, pins.length]);
+    return () => {
+      cancelAnimationFrame(raf);
+      clearInterval(timer);
+    };
+  }, [camera, focusId, pins.length, sheetOpen]);
 
   // Mode navigasi: peta berputar mengikuti arah motor (heading-up), sedikit miring,
-  // posisi saya di bagian bawah layar supaya jalan di depan terlihat lebih jauh.
+  // posisi saya pas di tengah area peta yang terlihat (tidak tertutup bar atas/bawah/kanan).
   const me = pins.find((p) => p.isMe);
   const navZoom = useRef(16.5);
-  const applyNavRef = useRef<() => void>(() => {});
   useEffect(() => {
     const m = map.current;
     if (!m) return;
@@ -259,39 +287,46 @@ export function RideMap({ pins, camera, focusId, route, nextStopIndex, onUserPan
     };
   }, []);
   useEffect(() => {
+    const m = map.current;
+    if (!m || camera !== 'nav' || !me) return;
     const apply = () => {
-      const m = map.current;
-      if (!m || camera !== 'nav' || !me) return;
+      const topBar = document.querySelector('.nav-top')?.getBoundingClientRect();
       const side = document.querySelector('.nav-side')?.getBoundingClientRect();
       const bottom = document.querySelector('.nav-bottom')?.getBoundingClientRect();
+      const w = window.innerWidth;
       const h = window.innerHeight;
       const padding = {
-        top: Math.round(h * 0.42),
-        bottom: bottom ? Math.max(40, Math.round(h - bottom.top + 16)) : 40,
+        top: topBar && topBar.height > 0 ? Math.round(topBar.bottom + 16) : 72,
+        bottom: bottom && bottom.height > 0 ? Math.max(24, Math.round(h - bottom.top + 16)) : 84,
         left: 16,
-        right: side ? Math.round(window.innerWidth - side.left + 8) : 16,
+        right: side && side.width > 0 ? Math.round(w - side.left + 12) : 16,
       };
-      // Tinggi layar kecil (landscape): kurangi ruang atas supaya titik saya tidak terlalu ke bawah.
-      if (padding.top + padding.bottom > h - 80) padding.top = Math.max(0, h - 80 - padding.bottom);
+      if (padding.top + padding.bottom > h - 80) {
+        const overflow = padding.top + padding.bottom - (h - 80);
+        padding.top = Math.max(12, padding.top - Math.ceil(overflow / 2));
+        padding.bottom = Math.max(12, padding.bottom - Math.floor(overflow / 2));
+      }
+      if (padding.left + padding.right > w - 80) padding.right = Math.max(16, w - 80 - padding.left);
       m.easeTo({
         center: [me.pos.lng, me.pos.lat],
         bearing: me.pos.heading ?? m.getBearing(),
-        pitch: 50,
+        pitch: 45,
         zoom: navZoom.current,
         padding,
-        duration: 1000,
+        duration: 800,
         easing: (t) => t,
       });
     };
-    applyNavRef.current = apply;
-    apply();
+    applyCamRef.current = apply;
+    const raf = requestAnimationFrame(apply);
+    return () => cancelAnimationFrame(raf);
   }, [camera, me?.pos.lat, me?.pos.lng, me?.pos.heading]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Rotasi layar (portrait ↔ landscape): ukur ulang peta & posisikan ulang kamera.
   useEffect(() => {
     const onResize = () => {
       map.current?.resize();
-      requestAnimationFrame(() => applyNavRef.current());
+      requestAnimationFrame(() => applyCamRef.current());
     };
     addEventListener('resize', onResize);
     addEventListener('orientationchange', onResize);

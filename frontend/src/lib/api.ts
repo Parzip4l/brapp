@@ -71,9 +71,10 @@ export const api = {
   dues: (id: TourId) => request<{ dues: TourDue[] }>('GET', `/tours/${id}/dues`),
   createDue: (id: TourId, p: { title: string; amount: number; note: string }) => request<{ dues: TourDue[] }>('POST', `/tours/${id}/dues`, p),
   deleteDue: (id: TourId, dueId: number) => request<{ dues: TourDue[] }>('DELETE', `/tours/${id}/dues/${dueId}`),
-  claimDue: (id: TourId, dueId: number, claimed: boolean) => request<{ dues: TourDue[] }>('POST', `/tours/${id}/dues/${dueId}/claim`, { claimed }),
-  verifyDue: (id: TourId, dueId: number, user_id: number, paid: boolean) =>
-    request<{ dues: TourDue[] }>('POST', `/tours/${id}/dues/${dueId}/verify`, { user_id, paid }),
+  claimDue: (id: TourId, dueId: number, claimed: boolean, amount?: number) =>
+    request<{ dues: TourDue[] }>('POST', `/tours/${id}/dues/${dueId}/claim`, amount !== undefined ? { claimed, amount } : { claimed }),
+  verifyDue: (id: TourId, dueId: number, user_id: number, paid: boolean, amount?: number) =>
+    request<{ dues: TourDue[] }>('POST', `/tours/${id}/dues/${dueId}/verify`, amount !== undefined ? { user_id, paid, amount } : { user_id, paid }),
   finishTour: (id: TourId) => request<{ tour: Tour }>('POST', `/tours/${id}/finish`, {}),
   history: (page = 1, limit = 10) => request<HistoryPageResult>('GET', `/history?page=${page}&limit=${limit}`),
   historyDetail: (id: TourId) => request<HistoryDetail>('GET', `/history/${id}`),

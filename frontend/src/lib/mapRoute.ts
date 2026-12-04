@@ -42,6 +42,38 @@ export function setRouteLine(map: maplibregl.Map, coords: [number, number][] | n
   });
 }
 
+const REROUTE_COLORS = {
+  light: { casing: '#ffffff', line: '#2563eb' },
+  dark: { casing: '#0c0e10', line: '#60a5fa' },
+};
+
+/** Garis pengarah (biru putus-putus) saat rider berada di luar rute utama. */
+export function setRerouteLine(map: maplibregl.Map, coords: [number, number][] | null, theme: Theme = 'light') {
+  const c = REROUTE_COLORS[theme];
+  const data: GeoJSON.Feature = {
+    type: 'Feature',
+    properties: {},
+    geometry: { type: 'LineString', coordinates: coords ?? [] },
+  };
+  const src = map.getSource('reroute') as maplibregl.GeoJSONSource | undefined;
+  if (src) {
+    src.setData(data);
+    map.setPaintProperty('reroute-casing', 'line-color', c.casing);
+    map.setPaintProperty('reroute-line', 'line-color', c.line);
+    return;
+  }
+  map.addSource('reroute', { type: 'geojson', data });
+  const layout = { 'line-join': 'round', 'line-cap': 'round' } as const;
+  map.addLayer({ id: 'reroute-casing', type: 'line', source: 'reroute', layout, paint: { 'line-color': c.casing, 'line-width': 9 } });
+  map.addLayer({
+    id: 'reroute-line',
+    type: 'line',
+    source: 'reroute',
+    layout: { 'line-join': 'round', 'line-cap': 'round' },
+    paint: { 'line-color': c.line, 'line-width': 5, 'line-dasharray': [2.2, 1.6] },
+  });
+}
+
 /** Jalankan fungsi setelah style peta siap. */
 export function whenReady(map: maplibregl.Map, fn: () => void) {
   if (map.isStyleLoaded()) fn();
@@ -49,9 +81,17 @@ export function whenReady(map: maplibregl.Map, fn: () => void) {
 }
 
 /** Ganti gaya peta saat tema berubah, lalu gambar ulang garis rute (setStyle menghapus layer tambahan). */
-export function switchMapTheme(map: maplibregl.Map, theme: Theme, coords: () => [number, number][] | null) {
+export function switchMapTheme(
+  map: maplibregl.Map,
+  theme: Theme,
+  coords: () => [number, number][] | null,
+  rerouteCoords?: () => [number, number][] | null,
+) {
   map.setStyle(mapStyle(theme), { diff: false });
-  map.once('style.load', () => setRouteLine(map, coords(), theme));
+  map.once('style.load', () => {
+    setRouteLine(map, coords(), theme);
+    if (rerouteCoords) setRerouteLine(map, rerouteCoords(), theme);
+  });
 }
 
 export function stopMarkerEl(stop: Stop, index: number): HTMLDivElement {

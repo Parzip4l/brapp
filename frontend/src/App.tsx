@@ -73,6 +73,9 @@ export function App() {
     else if (path === '/riwayat') page = <HistoryListPage />;
     else if (route) page = <RoutePage key={route[1]} tourId={route[1]} />;
     else if (ride) page = <RidePage key={ride[1]} tourId={ride[1]} />;
+    else if (path === '/profil/edit') page = <ProfilePage section="edit" />;
+    else if (path === '/profil/ikon') page = <ProfilePage section="icon" />;
+    else if (path === '/profil/tampilan') page = <ProfilePage section="theme" />;
     else if (path === '/profil') page = <ProfilePage />;
     else page = <HomePage />;
   }

@@ -5,14 +5,14 @@ import { RideMap, type CameraMode, type RiderPin } from '../components/RideMap';
 import { api } from '../lib/api';
 import { audioContext, watchSpeaking } from '../lib/audio';
 import { bearing, distance, formatAgo, formatDistance, formatSpeed } from '../lib/geo';
-import { formatClock, formatDay, formatDuration, formatKm, kindLabel } from '../lib/routing';
+import { fetchApproachRoute, formatClock, formatDay, formatDuration, formatKm, kindLabel } from '../lib/routing';
 import { setThemeLocation, setThemePref, useTheme, type ThemePref } from '../lib/theme';
 import { InviteQr } from '../components/InviteQr';
 import { formatRp, TourDues } from '../components/TourDues';
 import { inviteLink } from '../lib/invite';
 import { AlertModal, AlertStrip, MySosBanner, SosButton, SosSheet, type AlertView } from '../components/Sos';
 import { playAlarm, smsLink } from '../lib/sos';
-import type { Alert, Member, Position, SosReason, Tour, TourDue, TourRoute } from '../lib/types';
+import type { Alert, Member, Position, RouteLine, SosReason, Tour, TourDue, TourRoute } from '../lib/types';
 import { MeshTransport, type LinkState, type PeerMessage, type PeerState } from '../transport/mesh';
 
 const STALE_AFTER = 60; // detik
@@ -95,16 +95,12 @@ function Lobby({
   const [tab, setTab] = useState<'info' | 'members' | 'dues'>('info');
 
   const onlineCount = members.filter((m) => m.online).length;
-  const myUnpaidTotal = dues.reduce((sum, d) => {
-    const st = d.payments.find((p) => p.user_id === user.id)?.status ?? 'unpaid';
-    return st === 'unpaid' ? sum + d.amount : sum;
-  }, 0);
+  const myUnpaidDues = dues.filter((d) => (d.payments.find((p) => p.user_id === user.id)?.status ?? 'unpaid') === 'unpaid');
+  const myUnpaidTotal = myUnpaidDues.reduce((sum, d) => sum + d.amount, 0);
   const pendingVerify = tour.is_owner
     ? dues.reduce((sum, d) => sum + d.payments.filter((p) => p.status === 'claimed').length, 0)
     : 0;
-  const duesAlertCount = tour.is_owner
-    ? pendingVerify
-    : dues.filter((d) => (d.payments.find((p) => p.user_id === user.id)?.status ?? 'unpaid') === 'unpaid').length;
+  const duesAlertCount = tour.is_owner ? pendingVerify : myUnpaidDues.length;
 
   async function share() {
     // Link undangan: dibuka → login/daftar → langsung bergabung. Kode tetap disertakan untuk diketik manual.
@@ -172,10 +168,14 @@ function Lobby({
 
         {tab === 'info' && (
           <div className="lobby-panel" role="tabpanel">
-            {!tour.is_owner && myUnpaidTotal > 0 && (
+            {!tour.is_owner && myUnpaidDues.length > 0 && (
               <button type="button" className="due-shortcut" onClick={() => setTab('dues')}>
                 <span>
-                  <strong>Tagihan iuran {formatRp(myUnpaidTotal)}</strong>
+                  <strong>
+                    {myUnpaidTotal > 0 && myUnpaidDues.every((d) => d.amount > 0)
+                      ? `Tagihan iuran ${formatRp(myUnpaidTotal)}`
+                      : `Kamu punya ${myUnpaidDues.length} iuran belum dibayar`}
+                  </strong>
                   <span>Ketuk untuk lihat detail & konfirmasi bayar</span>
                 </span>
                 <span aria-hidden="true">›</span>
@@ -635,6 +635,75 @@ function LiveRide({ tour, route, initialMembers, onEnd }: { tour: Tour; route: T
     return { meters: d, alongRoute: true };
   }, [myPos, nextStop, line, stopOnLine, reached]);
 
+  // Auto-reroute (seperti Google Maps): kalau posisi saya di luar garis rute (>120 m),
+  // otomatis gambar rute jalan motor menuju titik sambung di rute utama, dan hilang saat kembali masuk (<60 m).
+  const [reroute, setReroute] = useState<RouteLine | null>(null);
+  const [rerouting, setRerouting] = useState(false);
+  const rerouteMeta = useRef<{ lat: number; lng: number; at: number } | null>(null);
+  const rerouteRef = useRef<RouteLine | null>(null);
+  rerouteRef.current = reroute;
+
+  useEffect(() => {
+    if (!myPos || (!line?.length && !nextStop)) {
+      if (rerouteRef.current) setReroute(null);
+      return;
+    }
+
+    let distToRoute: number;
+    let target: { lat: number; lng: number };
+    if (line && line.length > 0) {
+      const idx = nearestIndex(line, myPos);
+      const nearestPt = { lng: line[idx][0], lat: line[idx][1] };
+      distToRoute = distance(myPos, nearestPt);
+      // Ambil titik sedikit di depan pada garis rute agar menyambung searah,
+      // atau langsung ke titik singgah berikutnya kalau lebih dekat.
+      const aheadIdx = Math.min(line.length - 1, idx + 3);
+      const aheadPt = { lng: line[aheadIdx][0], lat: line[aheadIdx][1] };
+      target = nextStop && distance(myPos, nextStop) < distance(myPos, aheadPt) ? nextStop : aheadPt;
+    } else {
+      distToRoute = distance(myPos, nextStop!);
+      target = nextStop!;
+    }
+
+    if (distToRoute <= 60) {
+      if (rerouteRef.current) setReroute(null);
+      rerouteMeta.current = null;
+      return;
+    }
+    if (distToRoute <= 120 && !rerouteRef.current) return;
+
+    const nowMs = Date.now();
+    const last = rerouteMeta.current;
+    const movedSinceLast = last ? distance(last, myPos) : Infinity;
+    const driftedFromReroute = rerouteRef.current?.coords.length
+      ? (() => {
+          const ri = nearestIndex(rerouteRef.current!.coords, myPos);
+          const p = rerouteRef.current!.coords[ri];
+          return distance(myPos, { lng: p[0], lat: p[1] }) > 80;
+        })()
+      : false;
+
+    const shouldFetch =
+      !rerouteRef.current ||
+      (nowMs - (last?.at ?? 0) >= 12000 && (movedSinceLast >= 50 || driftedFromReroute));
+    if (!shouldFetch) return;
+
+    rerouteMeta.current = { lat: myPos.lat, lng: myPos.lng, at: nowMs };
+    const ctrl = new AbortController();
+    setRerouting(true);
+    fetchApproachRoute(myPos, target, ctrl.signal)
+      .then((res) => {
+        if (!ctrl.signal.aborted) setReroute(res);
+      })
+      .catch(() => {
+        /* biarkan garis lama jika jaringan sempat putus */
+      })
+      .finally(() => {
+        if (!ctrl.signal.aborted) setRerouting(false);
+      });
+    return () => ctrl.abort();
+  }, [myPos, line, nextStop]);
+
   function startNav() {
     setSelected(null);
     setNav(true);
@@ -669,7 +738,9 @@ function LiveRide({ tour, route, initialMembers, onEnd }: { tour: Tour; route: T
         camera={camera}
         focusId={selected}
         route={route}
+        rerouteCoords={reroute?.coords ?? null}
         nextStopIndex={nextStop ? reached + 1 : -1}
+        sheetOpen={sheetOpen}
         onUserPan={() => setCamera('free')}
         onSelect={select}
       />
@@ -715,6 +786,8 @@ function LiveRide({ tour, route, initialMembers, onEnd }: { tour: Tour; route: T
           nextStop={nextStop}
           nextStopNum={reached + 2}
           toNextStop={toNextStop}
+          reroute={reroute}
+          rerouting={rerouting}
           sosUsers={sosUsers}
           mySos={!!mySos}
           onSos={() => (mySos ? undefined : setSosSheet(true))}
@@ -785,6 +858,17 @@ function LiveRide({ tour, route, initialMembers, onEnd }: { tour: Tour; route: T
 
         {(micError || gpsError) && <p className="notice">{micError ?? gpsError}</p>}
 
+        {(reroute || rerouting) && (
+          <p className="reroute-banner" role="status">
+            <strong>Di luar rute</strong>
+            <span>
+              {reroute
+                ? `Ikuti garis biru kembali ke rute (${formatDistance(reroute.distance)}, ±${formatDuration(reroute.duration)})`
+                : 'Menghitung arah kembali ke rute…'}
+            </span>
+          </p>
+        )}
+
         {nextStop && (
           <p className="next-stop">
             <span className="next-stop-num">{reached + 2}</span>
@@ -843,6 +927,8 @@ function NavHud(props: {
   nextStop: TourRoute['stops'][number] | null;
   nextStopNum: number;
   toNextStop: { meters: number; alongRoute: boolean } | null;
+  reroute: RouteLine | null;
+  rerouting: boolean;
   sosUsers: Set<number>;
   mySos: boolean;
   onSos(): void;
@@ -867,7 +953,19 @@ function NavHud(props: {
         <button className="btn btn-float nav-exit" onClick={props.onExit} aria-label="Keluar dari mode navigasi">
           ✕
         </button>
-        {nextStop ? (
+        {props.reroute || props.rerouting ? (
+          <div className="nav-next is-reroute">
+            <span className="nav-reroute-dot" aria-hidden="true" />
+            <span className="nav-next-text">
+              <strong>Kembali ke rute</strong>
+              <span>
+                {props.reroute
+                  ? `${formatDistance(props.reroute.distance)} · ±${formatDuration(props.reroute.duration)}`
+                  : 'Menghitung rute kembali…'}
+              </span>
+            </span>
+          </div>
+        ) : nextStop ? (
           <div className="nav-next">
             <span className="next-stop-num">{props.nextStopNum}</span>
             <span className="nav-next-text">

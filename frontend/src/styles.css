@@ -1318,3 +1318,137 @@ img { display: block; }
   .profile-sidebar { position: sticky; top: 16px; }
   .garage-modern { min-height: 240px; }
 }
+
+/* ---------- auto-reroute kembali ke rute ---------- */
+.nav-next.is-reroute { background: #1d4ed8; color: #fff; }
+.nav-reroute-dot {
+  width: 12px; height: 12px; border-radius: 50%; flex: none;
+  background: #fff; box-shadow: 0 0 0 4px rgba(255, 255, 255, .28);
+}
+.reroute-banner {
+  margin: 6px 0; padding: 10px 12px; border-radius: var(--r);
+  background: rgba(37, 99, 235, .12); border-left: 4px solid #2563eb;
+  display: grid; gap: 2px; font-size: 14px;
+}
+.reroute-banner strong { font: 700 15px/1.2 var(--font-sign); color: #1d4ed8; }
+:root[data-theme='dark'] .reroute-banner { background: rgba(96, 165, 250, .16); border-left-color: #60a5fa; }
+:root[data-theme='dark'] .reroute-banner strong { color: #93c5fd; }
+
+/* ---------- navbar mobile modern & desktop nav ---------- */
+
+.desktop-nav { display: none; align-items: center; gap: 6px; }
+.nav-pill {
+  display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px;
+  border-radius: 99px; text-decoration: none; color: var(--muted);
+  font: 600 15px/1 var(--font-sign); transition: background-color .15s, color .15s;
+}
+.nav-pill:hover { color: var(--ink); background: var(--surface); }
+.nav-pill.is-active { background: var(--fill-strong); color: var(--on-fill); }
+.me-chip { text-decoration: none; }
+.me-chip.is-active { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+
+.bottom-nav {
+  position: fixed; z-index: 20; left: 0; right: 0; bottom: 0;
+  display: grid; grid-template-columns: repeat(3, 1fr);
+  padding: 6px 12px calc(6px + var(--safe-bottom));
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  border-top: 1px solid var(--line);
+  box-shadow: 0 -4px 20px var(--shadow);
+}
+.bottom-nav-item {
+  display: grid; justify-items: center; gap: 3px; padding: 6px 4px;
+  border-radius: 12px; text-decoration: none; color: var(--muted);
+  font: 600 12px/1 var(--font-sign); transition: color .15s, background-color .15s;
+}
+.bottom-nav-item.is-active { color: var(--ink); }
+.bottom-nav-item.is-active svg { color: var(--ink); }
+.bottom-nav-item.is-active::after {
+  content: ''; width: 18px; height: 3px; border-radius: 99px; background: var(--marking);
+  margin-top: 1px;
+}
+
+@media (max-width: 899px) {
+  .page:has(.bottom-nav) { padding-bottom: calc(74px + var(--safe-bottom)); }
+  .toast-region { bottom: calc(80px + var(--safe-bottom)); }
+}
+@media (min-width: 900px) {
+  .desktop-nav { display: flex; }
+  .bottom-nav { display: none; }
+}
+
+/* ---------- profil hub & sub-halaman ---------- */
+
+.profile-hub,
+.profile-sub {
+  max-width: 640px; margin: 0 auto;
+  padding: 8px 16px calc(36px + var(--safe-bottom));
+  display: grid; gap: 16px;
+}
+.profile-sub .page-title { margin: -4px 0 0; }
+.garage-compact { min-height: 170px; box-shadow: 0 6px 18px var(--shadow); }
+.garage-compact .garage-bike { padding: 14px 0; }
+
+.profile-menu {
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg);
+  overflow: hidden;
+}
+.menu-row {
+  display: grid; grid-template-columns: 38px 1fr auto; align-items: center; gap: 12px;
+  padding: 14px 16px; text-decoration: none; color: var(--ink);
+  transition: background-color .15s;
+}
+.menu-row + .menu-row { border-top: 1px solid var(--line-soft); }
+.menu-row:hover { background: var(--surface-2); }
+.menu-row-icon {
+  width: 38px; height: 38px; border-radius: 10px;
+  background: var(--bg); color: var(--ink);
+  display: grid; place-items: center;
+}
+.menu-row-main { display: grid; gap: 2px; min-width: 0; }
+.menu-row-main strong { font: 600 16px/1.2 var(--font-sign); }
+.menu-row-main span {
+  font-size: 13px; color: var(--muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.menu-row-chev { font-size: 22px; line-height: 1; color: var(--muted); }
+
+.profile-logout-btn { color: var(--stop); border-color: var(--line); }
+.profile-logout-btn:hover:not(:disabled) { border-color: var(--stop); background: var(--surface); }
+
+.theme-list { display: grid; gap: 10px; }
+.theme-list-item {
+  position: relative; display: flex; align-items: center; gap: 12px; cursor: pointer;
+  padding: 14px 16px; border-radius: var(--r);
+  background: var(--bg); border: 1.5px solid var(--line);
+  transition: border-color .15s, background-color .15s;
+}
+.theme-list-item input { accent-color: var(--ink); width: 18px; height: 18px; margin: 0; flex: none; }
+.theme-list-item > span { display: grid; gap: 2px; }
+.theme-list-item strong { font: 700 16px/1.2 var(--font-sign); }
+.theme-list-item > span > span { font-size: 13px; color: var(--muted); }
+.theme-list-item.is-active { background: var(--surface); border-color: var(--ink); box-shadow: inset 4px 0 0 var(--marking); }
+
+/* ---------- nominal iuran dinamis ---------- */
+.due-flex-tag {
+  display: inline-flex; width: fit-content; margin-top: 2px;
+  padding: 2px 8px; border-radius: 99px; background: var(--bg); border: 1px solid var(--line);
+  font: 600 12px/1.3 var(--font-sign); color: var(--muted);
+}
+.due-my-status { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.due-paid-val { font: 700 15px/1 var(--font-sign); color: var(--ink); font-variant-numeric: tabular-nums; }
+.due-pay-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.due-amt-box {
+  display: inline-flex; align-items: center; gap: 4px;
+  height: 36px; padding: 0 10px; border-radius: var(--r-sm);
+  background: var(--surface); border: 1.5px solid var(--line-strong);
+  font: 600 14px/1 var(--font-sign); color: var(--muted);
+}
+.due-amt-box input {
+  width: 96px; border: 0; background: none; color: var(--ink); outline: 0;
+  font: 700 15px/1 var(--font-sign); font-variant-numeric: tabular-nums;
+}
+.due-amt-box.is-mini { height: 34px; padding: 0 8px; }
+.due-amt-box.is-mini input { width: 76px; font-size: 14px; }
+.due-member-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.due-member-act { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
