@@ -7,6 +7,7 @@ import { ProfilePage } from './pages/ProfilePage';
 import { RidePage } from './pages/RidePage';
 import { RoutePage } from './pages/RoutePage';
 import { HistoryPage } from './pages/HistoryPage';
+import { HistoryListPage } from './pages/HistoryListPage';
 import { JoinPage } from './pages/JoinPage';
 
 // ---------- sesi & notifikasi ----------
@@ -69,6 +70,7 @@ export function App() {
     const route = path.match(/^\/tour\/([a-z0-9]+)\/rute$/);
     const history = path.match(/^\/riwayat\/([a-z0-9]+)$/);
     if (history) page = <HistoryPage key={history[1]} tourId={history[1]} />;
+    else if (path === '/riwayat') page = <HistoryListPage />;
     else if (route) page = <RoutePage key={route[1]} tourId={route[1]} />;
     else if (ride) page = <RidePage key={ride[1]} tourId={ride[1]} />;
     else if (path === '/profil') page = <ProfilePage />;

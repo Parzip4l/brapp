@@ -52,31 +52,48 @@ function tours_finish(int $tourId): never
     json_out(['tour' => tour_summary($tour, $uid)]);
 }
 
-/** Riwayat: tour selesai yang pernah saya ikuti. */
+/** Riwayat: tour selesai yang pernah saya ikuti (dengan pagination). */
 function history_list(): never
 {
-    $uid  = require_user();
+    $uid   = require_user();
+    $page  = max(1, (int)($_GET['page'] ?? 1));
+    $limit = max(1, min(50, (int)($_GET['limit'] ?? 10)));
+    $offset = ($page - 1) * $limit;
+
+    $total = (int)q(
+        'SELECT COUNT(*) FROM tours t JOIN tour_members m ON m.tour_id = t.id
+         WHERE m.user_id = ? AND t.ended_at IS NOT NULL',
+        [$uid]
+    )->fetchColumn();
+
     $rows = q(
-        'SELECT t.*,
+        "SELECT t.*,
                 (SELECT COUNT(*) FROM tour_results r WHERE r.tour_id = t.id) AS riders,
                 (SELECT MAX(distance_m) FROM tour_results r WHERE r.tour_id = t.id) AS distance,
                 (SELECT MIN(first_at) FROM tour_results r WHERE r.tour_id = t.id) AS first_at,
                 (SELECT MAX(last_at) FROM tour_results r WHERE r.tour_id = t.id) AS last_at
          FROM tours t JOIN tour_members m ON m.tour_id = t.id
          WHERE m.user_id = ? AND t.ended_at IS NOT NULL
-         ORDER BY t.ended_at DESC',
+         ORDER BY t.ended_at DESC
+         LIMIT {$limit} OFFSET {$offset}",
         [$uid]
     )->fetchAll();
 
-    json_out(['tours' => array_map(fn($t) => [
-        'id'       => $t['public_id'],
-        'name'     => $t['name'],
-        'ended_at' => (int)$t['ended_at'],
-        'started'  => $t['first_at'] !== null ? (int)$t['first_at'] : ($t['depart_at'] !== null ? (int)$t['depart_at'] : (int)$t['created_at']),
-        'finished' => $t['last_at'] !== null ? (int)$t['last_at'] : (int)$t['ended_at'],
-        'riders'   => (int)$t['riders'],
-        'distance' => (int)($t['distance'] ?? 0),
-    ], $rows)]);
+    json_out([
+        'tours' => array_map(fn($t) => [
+            'id'       => $t['public_id'],
+            'name'     => $t['name'],
+            'ended_at' => (int)$t['ended_at'],
+            'started'  => $t['first_at'] !== null ? (int)$t['first_at'] : ($t['depart_at'] !== null ? (int)$t['depart_at'] : (int)$t['created_at']),
+            'finished' => $t['last_at'] !== null ? (int)$t['last_at'] : (int)$t['ended_at'],
+            'riders'   => (int)$t['riders'],
+            'distance' => (int)($t['distance'] ?? 0),
+        ], $rows),
+        'total'       => $total,
+        'page'        => $page,
+        'limit'       => $limit,
+        'total_pages' => max(1, (int)ceil($total / $limit)),
+    ]);
 }
 
 /** Detail riwayat satu tour: rute rencana, jejak & statistik tiap rider, catatan SOS. */

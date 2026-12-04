@@ -41,7 +41,7 @@ export function HistoryPage({ tourId }: { tourId: string }) {
     <div className="page">
       <Header />
       <main className="history">
-        <a className="back-link" href="#/">Beranda</a>
+        <a className="back-link" href="#/riwayat">Riwayat touring</a>
         <header className="history-head">
           <h1 className="page-title">{tour.name}</h1>
           <p className="muted">

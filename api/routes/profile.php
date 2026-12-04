@@ -9,6 +9,43 @@ function profile_get(): never
     json_out(['user' => public_user(find_user($uid))]);
 }
 
+function profile_stats(): never
+{
+    $uid = require_user();
+    $toursCount = (int)q(
+        'SELECT COUNT(*) FROM tours t JOIN tour_members m ON m.tour_id = t.id
+         WHERE m.user_id = ? AND t.ended_at IS NOT NULL',
+        [$uid]
+    )->fetchColumn();
+
+    $agg = q(
+        'SELECT COUNT(*) AS recorded_tours,
+                COALESCE(SUM(distance_m), 0) AS total_distance_m,
+                COALESCE(SUM(moving_s), 0) AS total_moving_s,
+                COALESCE(MAX(max_kmh), 0) AS max_kmh,
+                COALESCE(MAX(distance_m), 0) AS longest_m
+         FROM tour_results
+         WHERE user_id = ?',
+        [$uid]
+    )->fetch();
+
+    $dist   = (int)($agg['total_distance_m'] ?? 0);
+    $moving = (int)($agg['total_moving_s'] ?? 0);
+    $avgKmh = $moving > 0 ? round($dist / $moving * 3.6, 1) : 0.0;
+
+    json_out([
+        'stats' => [
+            'tours_count'      => $toursCount,
+            'recorded_tours'   => (int)($agg['recorded_tours'] ?? 0),
+            'total_distance_m' => $dist,
+            'total_moving_s'   => $moving,
+            'avg_kmh'          => $avgKmh,
+            'max_kmh'          => round((float)($agg['max_kmh'] ?? 0), 1),
+            'longest_m'        => (int)($agg['longest_m'] ?? 0),
+        ],
+    ]);
+}
+
 function profile_update(): never
 {
     $uid = require_user();

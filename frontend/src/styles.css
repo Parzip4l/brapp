@@ -1196,3 +1196,125 @@ img { display: block; }
 }
 .due-details summary:hover { color: var(--ink); }
 .due-details .due-members { margin-top: 8px; }
+
+/* ---------- lupa password ---------- */
+.auth-aux { display: flex; justify-content: flex-end; margin-top: -8px; }
+.auth-aux-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.link-btn {
+  background: none; border: 0; padding: 4px 0; cursor: pointer;
+  color: var(--muted); font: 600 14px/1.2 var(--font-sign); text-decoration: underline; text-underline-offset: 3px;
+}
+.link-btn:hover { color: var(--ink); }
+
+/* ---------- header nav & halaman riwayat terpisah ---------- */
+
+.header-right { display: flex; align-items: center; gap: 8px; }
+.header-nav-link {
+  display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px;
+  border-radius: 99px; text-decoration: none; color: var(--muted);
+  font: 600 15px/1 var(--font-sign); transition: background-color .15s, color .15s;
+}
+.header-nav-link:hover { background: var(--surface); color: var(--ink); }
+
+.history-section-head {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+  margin-top: 28px; margin-bottom: 10px;
+}
+.history-section-head .section-title { margin: 0; }
+.history-all-link {
+  font: 600 15px/1 var(--font-sign); color: var(--ink); text-decoration: none;
+  padding: 4px 0;
+}
+.history-all-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.history-page {
+  max-width: 760px; margin: 0 auto;
+  padding: 8px 16px calc(44px + var(--safe-bottom));
+  display: grid; gap: 18px;
+}
+.history-list-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.history-list-head .page-title { margin: 0 0 2px; }
+.page-pill {
+  padding: 4px 10px; border-radius: 99px; background: var(--surface); border: 1px solid var(--line);
+  font: 600 13px/1.2 var(--font-sign); color: var(--muted); font-variant-numeric: tabular-nums;
+}
+.tour-list.is-loading { opacity: .6; transition: opacity .15s; }
+.empty-card {
+  padding: 24px 20px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg);
+  display: grid; gap: 14px; justify-items: start;
+}
+.pagination {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding-top: 4px;
+}
+.pagination-info { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.pagination-info strong { color: var(--ink); }
+
+/* ---------- profil modern & statistik touring ---------- */
+
+.profile-shell {
+  max-width: 1060px; margin: 0 auto;
+  padding: 8px 16px calc(48px + var(--safe-bottom));
+  display: grid; gap: 20px;
+}
+.profile-topbar { display: grid; gap: 4px; }
+.profile-topbar .page-title { margin: 0; }
+.profile-layout { display: grid; gap: 20px; align-items: start; }
+.profile-sidebar { display: grid; gap: 16px; }
+.garage-modern { min-height: 220px; box-shadow: 0 8px 24px var(--shadow); }
+.garage-modern .garage-bike { padding: 16px 0 56px; }
+
+.stats-card {
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg);
+  padding: 18px; display: grid; gap: 14px;
+}
+.stats-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.stats-card-title { margin: 0; font: 700 17px/1.2 var(--font-sign); }
+.stats-history-link { font: 600 14px/1 var(--font-sign); color: var(--muted); text-decoration: none; }
+.stats-history-link:hover { color: var(--ink); }
+.stats-skeleton { height: 152px; border-radius: var(--r); background: var(--bg); }
+
+.stats-grid { margin: 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.stat-box {
+  padding: 12px 14px; border-radius: var(--r); background: var(--bg); border: 1px solid var(--line-soft);
+  display: grid; gap: 4px; min-width: 0;
+}
+.stat-box.is-primary { background: var(--fill-strong); color: var(--on-fill); border-color: transparent; }
+.stat-box dt { font-size: 12px; color: var(--muted); font-weight: 500; }
+.stat-box.is-primary dt { color: var(--on-fill); opacity: .75; }
+.stat-box dd {
+  margin: 0; font: 700 22px/1.1 var(--font-sign); font-variant-numeric: tabular-nums;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.stat-box dd small { font-size: 13px; font-weight: 500; opacity: .75; }
+
+.stats-records {
+  display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;
+  padding-top: 12px; border-top: 1px solid var(--line-soft);
+}
+.stats-records div { display: grid; gap: 2px; }
+.stats-records span { font-size: 12px; color: var(--muted); }
+.stats-records strong { font: 700 16px/1.2 var(--font-sign); font-variant-numeric: tabular-nums; }
+.stats-empty { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.45; }
+
+.profile-sections { display: grid; gap: 16px; }
+.profile-card {
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg);
+  padding: 20px; display: grid; gap: 18px;
+}
+.profile-card-head { display: grid; gap: 3px; padding-bottom: 12px; border-bottom: 1px solid var(--line-soft); }
+.profile-card-head h2 { margin: 0; font: 700 18px/1.2 var(--font-sign); }
+.profile-card-head p { margin: 0; font-size: 14px; color: var(--muted); }
+
+.profile-actions {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding-top: 4px;
+}
+.profile-logout { color: var(--stop); }
+.profile-logout:hover { color: var(--stop); text-decoration: underline; text-underline-offset: 3px; }
+
+@media (min-width: 900px) {
+  .profile-layout { grid-template-columns: 350px 1fr; gap: 28px; }
+  .profile-sidebar { position: sticky; top: 16px; }
+  .garage-modern { min-height: 240px; }
+}

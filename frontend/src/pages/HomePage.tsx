@@ -11,13 +11,20 @@ export function HomePage() {
   const [tours, setTours] = useState<Tour[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [history, setHistory] = useState<HistoryItem[]>([]);
+  const [historyTotal, setHistoryTotal] = useState(0);
 
   useEffect(() => {
     api
       .tours()
       .then((r) => setTours(r.tours))
       .catch((e) => setLoadError(e.message));
-    api.history().then((r) => setHistory(r.tours)).catch(() => {});
+    api
+      .history(1, 3)
+      .then((r) => {
+        setHistory(r.tours);
+        setHistoryTotal(r.total);
+      })
+      .catch(() => {});
   }, []);
 
   return (
@@ -62,7 +69,12 @@ export function HomePage() {
             </ul>
             {history.length > 0 && (
               <>
-                <h2 className="section-title history-title">Riwayat touring</h2>
+                <div className="history-section-head">
+                  <h2 className="section-title">Riwayat terbaru</h2>
+                  <a className="history-all-link" href="#/riwayat">
+                    Lihat semua ({historyTotal}) ›
+                  </a>
+                </div>
                 <ul>
                   {history.map((h) => (
                     <li key={h.id}>

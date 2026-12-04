@@ -1,4 +1,4 @@
-import type { Alert, HistoryDetail, HistoryItem, Member, Signal, SosReason, Tour, TourDue, TourId, TourRoute, User } from './types';
+import type { Alert, HistoryDetail, HistoryPageResult, Member, ProfileStats, Signal, SosReason, Tour, TourDue, TourId, TourRoute, User } from './types';
 
 export class ApiError extends Error {
   constructor(message: string, public status: number) {
@@ -36,8 +36,13 @@ export const api = {
     request<{ user: User }>('POST', '/auth/register', { name, email, password }),
   login: (email: string, password: string) => request<{ user: User }>('POST', '/auth/login', { email, password }),
   logout: () => request<{ ok: true }>('POST', '/auth/logout', {}),
+  forgotPassword: (email: string) =>
+    request<{ ok: true; message: string; dev_code?: string }>('POST', '/auth/forgot', { email }),
+  resetPassword: (email: string, code: string, password: string) =>
+    request<{ user: User }>('POST', '/auth/reset', { email, code, password }),
 
   me: () => request<{ user: User }>('GET', '/me'),
+  myStats: () => request<{ stats: ProfileStats }>('GET', '/me/stats'),
   updateMe: (patch: Partial<User> & { clear_icon?: boolean }) => request<{ user: User }>('PATCH', '/me', patch),
   uploadIcon: (file: File) => {
     const fd = new FormData();
@@ -70,7 +75,7 @@ export const api = {
   verifyDue: (id: TourId, dueId: number, user_id: number, paid: boolean) =>
     request<{ dues: TourDue[] }>('POST', `/tours/${id}/dues/${dueId}/verify`, { user_id, paid }),
   finishTour: (id: TourId) => request<{ tour: Tour }>('POST', `/tours/${id}/finish`, {}),
-  history: () => request<{ tours: HistoryItem[] }>('GET', '/history'),
+  history: (page = 1, limit = 10) => request<HistoryPageResult>('GET', `/history?page=${page}&limit=${limit}`),
   historyDetail: (id: TourId) => request<HistoryDetail>('GET', `/history/${id}`),
   ice: () => request<{ iceServers: RTCIceServer[] }>('GET', '/ice'),
 };

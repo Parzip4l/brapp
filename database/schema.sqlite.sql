@@ -123,3 +123,13 @@ CREATE TABLE IF NOT EXISTS tour_due_payments (
   verified_at INTEGER NULL,
   PRIMARY KEY (due_id, user_id)
 );
+
+CREATE TABLE IF NOT EXISTS password_resets (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  code_hash  TEXT NOT NULL,
+  attempts   INTEGER NOT NULL DEFAULT 0,
+  expires_at INTEGER NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_resets ON password_resets (user_id);

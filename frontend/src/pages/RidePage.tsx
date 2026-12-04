@@ -853,9 +853,12 @@ function NavHud(props: {
   notice: string | null;
 }) {
   const { riders, me, nextStop, toNextStop } = props;
+  // Rider offline disembunyikan dari panel jarak terdekat (tetap ada di daftar rombongan),
+  // kecuali sedang mengirim SOS agar tetap bisa ditolong.
   const others = riders
-    .filter((r) => !r.isMe)
+    .filter((r) => !r.isMe && (r.state !== 'offline' || props.sosUsers.has(r.m.id)))
     .sort((a, b) => (a.dist ?? 1e12) - (b.dist ?? 1e12));
+  const hasAnyOther = riders.some((r) => !r.isMe);
   const heading = me?.heading ?? 0;
 
   return (
@@ -888,7 +891,9 @@ function NavHud(props: {
       <aside className="nav-side" aria-label="Jarak ke rider lain">
         <SosButton active={props.mySos} onOpen={props.onSos} />
         <ul className="nav-riders">
-          {others.length === 0 && <li className="nav-rider is-empty">Belum ada rider lain</li>}
+          {others.length === 0 && (
+            <li className="nav-rider is-empty">{hasAnyOther ? 'Tidak ada rider lain yang online' : 'Belum ada rider lain'}</li>
+          )}
           {others.map((r) => {
             const rel = r.pos && me ? bearing(me, r.pos) - heading : null;
             const sos = props.sosUsers.has(r.m.id);

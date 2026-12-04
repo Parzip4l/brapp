@@ -52,6 +52,24 @@ export interface HistoryItem {
   distance: number; // meter, jarak rider terjauh
 }
 
+export interface HistoryPageResult {
+  tours: HistoryItem[];
+  total: number;
+  page: number;
+  limit: number;
+  total_pages: number;
+}
+
+export interface ProfileStats {
+  tours_count: number;
+  recorded_tours: number;
+  total_distance_m: number;
+  total_moving_s: number;
+  avg_kmh: number;
+  max_kmh: number;
+  longest_m: number;
+}
+
 export interface RiderResult extends User {
   distance: number;
   moving: number; // detik bergerak

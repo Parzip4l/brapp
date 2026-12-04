@@ -29,6 +29,9 @@ return [
         //  'username' => '...', 'credential' => '...'],
     ],
 
+    // Opsional: alamat pengirim email untuk fitur lupa password (default: noreply@domain-kamu).
+    'mail_from' => '',
+
     // Opsional: Cloudflare Realtime TURN. Kredensial sementara dibuat otomatis per sesi.
     'cloudflare_turn_key_id'    => '',
     'cloudflare_turn_api_token' => '',
