@@ -7,6 +7,7 @@ export interface User {
   bike_type: BikeType;
   bike_color: string;
   plate: string;
+  emergency_phone?: string;
   icon_url: string | null;
 }
 

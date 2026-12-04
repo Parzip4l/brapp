@@ -44,9 +44,17 @@ export function mapsLink(lat: number, lng: number): string {
 }
 
 /** Link SMS berisi lokasi: tetap bisa terkirim walau internet mati, selama ada sinyal telepon. */
-export function smsLink(name: string, reason: SosReason, lat: number | null, lng: number | null): string {
+export function smsLink(
+  name: string,
+  reason: SosReason,
+  lat: number | null,
+  lng: number | null,
+  phone?: string,
+): string {
   const where = lat != null && lng != null ? ` Lokasi: ${mapsLink(lat, lng)}` : '';
   const body = `SOS dari ${name} (rombongan Brendy App): ${reasonLabel(reason)}. Mohon bantuan.${where}`;
   const iOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  return `sms:${iOS ? '&' : '?'}body=${encodeURIComponent(body)}`;
+  const cleanPhone = (phone ?? '').replace(/[^0-9+]/g, '');
+  const sep = iOS ? (cleanPhone ? '&' : '&') : '?';
+  return `sms:${cleanPhone}${sep}body=${encodeURIComponent(body)}`;
 }

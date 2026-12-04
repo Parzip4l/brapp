@@ -44,33 +44,65 @@ export function SosSheet({ onSend, onCancel }: { onSend(r: SosReason): void; onC
   );
 }
 
-/** Banner untuk rider yang sedang minta bantuan. */
+/** Banner untuk rider yang sedang minta bantuan (4 lapis: P2P, retry persisten, SMS fallback menonjol, koordinat mentah). */
 export function MySosBanner({
   reason,
   delivered,
   helpers,
   smsHref,
+  lat,
+  lng,
+  onCopyCoords,
   onResolve,
 }: {
   reason: SosReason;
   delivered: boolean;
   helpers: string[];
   smsHref: string;
+  lat: number | null;
+  lng: number | null;
+  onCopyCoords?(): void;
   onResolve(): void;
 }) {
+  const [delayed, setDelayed] = useState(false);
+
+  useEffect(() => {
+    if (delivered) {
+      setDelayed(false);
+      return;
+    }
+    const t = setTimeout(() => setDelayed(true), 8000);
+    return () => clearTimeout(t);
+  }, [delivered]);
+
   const status = !delivered
-    ? 'Mengirim ke rombongan, dicoba terus sampai tersambung. Kirim SMS kalau internet mati.'
+    ? delayed
+      ? 'Sinyal internet tidak tersedia — ketuk Kirim via SMS sekarang (tetap terkirim lewat jaringan telepon). SOS internet akan terus dicoba otomatis.'
+      : 'Mengirim ke rombongan, dicoba terus sampai tersambung. Kirim SMS kalau internet mati.'
     : helpers.length
       ? `${helpers.join(', ')} menuju ke lokasimu.`
       : 'Terkirim ke rombongan. Posisimu dibagikan terus sampai kamu menandai aman.';
+
+  const coordsText = lat != null && lng != null ? `${lat.toFixed(5)}, ${lng.toFixed(5)}` : null;
+
   return (
     <section className="sos-banner is-mine" role="status" aria-live="assertive">
       <div className="sos-banner-text">
         <strong>SOS aktif: {reasonLabel(reason)}</strong>
         <span>{status}</span>
+        {coordsText && (
+          <span className="sos-coords" aria-label="Koordinat GPS kamu">
+            GPS: {coordsText}
+          </span>
+        )}
       </div>
       <div className="sos-banner-actions">
-        <a className="btn sos-btn-light" href={smsHref}>Kirim SMS</a>
+        <a className={`btn ${delayed && !delivered ? 'sos-btn-sms-urgent' : 'sos-btn-light'}`} href={smsHref}>
+          {delayed && !delivered ? 'Kirim via SMS sekarang' : 'Kirim SMS'}
+        </a>
+        {coordsText && onCopyCoords && (
+          <button type="button" className="btn sos-btn-light" onClick={onCopyCoords}>Salin GPS</button>
+        )}
         <button className="btn sos-btn-light" onClick={onResolve}>Saya sudah aman</button>
       </div>
     </section>

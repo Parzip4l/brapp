@@ -211,6 +211,7 @@ function EditIdentityPage() {
   const [name, setName] = useState(user.name);
   const [bikeName, setBikeName] = useState(user.bike_name);
   const [plate, setPlate] = useState(user.plate);
+  const [emergencyPhone, setEmergencyPhone] = useState(user.emergency_phone ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -219,7 +220,7 @@ function EditIdentityPage() {
     setBusy(true);
     setError(null);
     try {
-      const r = await api.updateMe({ name, bike_name: bikeName, plate });
+      const r = await api.updateMe({ name, bike_name: bikeName, plate, emergency_phone: emergencyPhone });
       setUser(r.user);
       toast('Profil disimpan');
       navigate('/profil');
@@ -253,6 +254,17 @@ function EditIdentityPage() {
               placeholder="B 3141 XY"
               autoCapitalize="characters"
             />
+          </label>
+          <label className="field">
+            <span>Nomor HP kontak darurat (opsional)</span>
+            <input
+              type="tel"
+              value={emergencyPhone}
+              onChange={(e) => setEmergencyPhone(e.target.value.replace(/[^0-9+]/g, '').slice(0, 24))}
+              placeholder="0812xxxxxxxx"
+              inputMode="tel"
+            />
+            <small>Dipakai otomatis sebagai tujuan SMS SOS saat internet mati. Bersifat pribadi, tidak terlihat rider lain.</small>
           </label>
           {error && <p className="form-error" role="alert">{error}</p>}
           <button className="btn btn-primary btn-block" disabled={busy}>

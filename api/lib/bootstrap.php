@@ -129,6 +129,14 @@ function public_user(array $u): array
     ];
 }
 
+/** Data user untuk dirinya sendiri (termasuk kontak darurat pribadi, tidak pernah diekspos ke rider lain). */
+function self_user(array $u): array
+{
+    return public_user($u) + [
+        'emergency_phone' => (string)($u['emergency_phone'] ?? ''),
+    ];
+}
+
 /** ID acak tour (dipakai di URL) → ID internal. Tour yang tidak ada dianggap tidak ditemukan. */
 function tour_internal_id(string $publicId): int
 {

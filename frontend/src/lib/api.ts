@@ -95,6 +95,19 @@ export const api = {
       motion?: number | null;
     },
   ) => request<{ ok: true }>('POST', `/tours/${id}/position`, p),
+  positionsBatch: (
+    id: TourId,
+    points: {
+      lat: number;
+      lng: number;
+      heading: number | null;
+      speed: number | null;
+      accuracy: number | null;
+      altitude: number | null;
+      motion: number | null;
+      recorded_at: number;
+    }[],
+  ) => request<{ ok: true; saved: number }>('POST', `/tours/${id}/positions/batch`, { points }),
   route: (id: TourId) => request<TourRoute>('GET', `/tours/${id}/route`),
   saveRoute: (id: TourId, data: TourRoute) => request<TourRoute>('POST', `/tours/${id}/route`, data),
   sos: (id: TourId, p: { reason: SosReason; lat?: number; lng?: number }) => request<{ alerts: Alert[] }>('POST', `/tours/${id}/sos`, p),

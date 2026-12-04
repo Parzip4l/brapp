@@ -26,7 +26,7 @@ function auth_register(): never
 
     session_regenerate_id(true);
     $_SESSION['uid'] = $id;
-    json_out(['user' => public_user(find_user($id))], 201);
+    json_out(['user' => self_user(find_user($id))], 201);
 }
 
 function auth_login(): never
@@ -44,7 +44,7 @@ function auth_login(): never
 
     session_regenerate_id(true);
     $_SESSION['uid'] = (int)$u['id'];
-    json_out(['user' => public_user($u)]);
+    json_out(['user' => self_user($u)]);
 }
 
 function auth_logout(): never
@@ -146,5 +146,5 @@ function auth_reset(): never
 
     session_regenerate_id(true);
     $_SESSION['uid'] = (int)$u['id'];
-    json_out(['user' => public_user($u)]);
+    json_out(['user' => self_user($u)]);
 }

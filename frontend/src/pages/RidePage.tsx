@@ -14,24 +14,44 @@ import { GpsAutoNotice, SafetyChecklistBox } from '../components/TourExtras';
 import { inviteLink } from '../lib/invite';
 import { AlertModal, AlertStrip, MySosBanner, SosButton, SosSheet, type AlertView } from '../components/Sos';
 import { playAlarm, smsLink } from '../lib/sos';
+import {
+  clearPendingSos,
+  enqueuePosition,
+  flushQueuedPositions,
+  getQueuedPositions,
+  loadPendingSos,
+  loadTourCache,
+  prefetchRouteMap,
+  savePendingSos,
+  saveTourCache,
+} from '../lib/offline';
 import type { Alert, Member, Position, RouteLine, SosReason, Tour, TourDue, TourRoute } from '../lib/types';
 import { MeshTransport, type LinkState, type PeerMessage, type PeerState } from '../transport/mesh';
 
 const STALE_AFTER = 60; // detik
 
 export function RidePage({ tourId }: { tourId: string }) {
-  const [tour, setTour] = useState<Tour | null>(null);
-  const [members, setMembers] = useState<Member[]>([]);
+  const cached = useMemo(() => loadTourCache(tourId), [tourId]);
+  const [tour, setTour] = useState<Tour | null>(cached?.tour ?? null);
+  const [members, setMembers] = useState<Member[]>(cached?.members ?? []);
   const [error, setError] = useState<string | null>(null);
   const [live, setLive] = useState(false);
-  const [route, setRoute] = useState<TourRoute | null>(null);
+  const [route, setRoute] = useState<TourRoute | null>(cached?.route ?? null);
   const [dues, setDues] = useState<TourDue[]>([]);
 
   useEffect(() => {
-    api.route(tourId).then(setRoute).catch(() => setRoute(null));
+    api
+      .route(tourId)
+      .then((r) => {
+        setRoute(r);
+        saveTourCache(tourId, { route: r });
+      })
+      .catch(() => {
+        /* tetap pakai rute dari cache offline jika tersedia */
+      });
   }, [tourId]);
 
-  // Data awal + polling ringan selama di lobi.
+  // Data awal + polling ringan selama di lobi (otomatis simpan cache untuk offline).
   useEffect(() => {
     let stop = false;
     const load = () => {
@@ -43,6 +63,8 @@ export function RidePage({ tourId }: { tourId: string }) {
           if (r.tour.ended_at) return navigate(`/riwayat/${tourId}`);
           setTour(r.tour);
           setMembers(r.members);
+          setError(null);
+          saveTourCache(tourId, { tour: r.tour, members: r.members });
         })
         .catch((e) => !stop && setError(e.message));
       api
@@ -268,12 +290,16 @@ function LiveRide({ tour, route, initialMembers, onEnd }: { tour: Tour; route: T
   const [reached, setReached] = useState(-1); // indeks titik rute terakhir yang sudah dilewati
   const [now, setNow] = useState(Date.now() / 1000);
 
-  // --- darurat (SOS) ---
+  // --- darurat (SOS) & antrean GPS offline ---
   type PeerSos = Extract<PeerMessage, { t: 'sos' }>;
   const [serverAlerts, setServerAlerts] = useState<Alert[]>([]);
   const [peerSos, setPeerSos] = useState<Record<number, PeerSos>>({});
   const [peerAcks, setPeerAcks] = useState<number[]>([]); // rider yang membalas SOS saya lewat P2P
-  const [mySos, setMySos] = useState<{ reason: SosReason; delivered: boolean } | null>(null);
+  const [mySos, setMySos] = useState<{ reason: SosReason; delivered: boolean } | null>(() => {
+    const saved = loadPendingSos(tour.id);
+    return saved ? { reason: saved.reason, delivered: saved.delivered } : null;
+  });
+  const [queuedGps, setQueuedGps] = useState(() => getQueuedPositions(tour.id).length);
   const [sosSheet, setSosSheet] = useState(false);
   const [alertOpen, setAlertOpen] = useState<number | null>(null);
   const [myAcks, setMyAcks] = useState<number[]>([]); // SOS rider lain yang sedang saya datangi
@@ -348,7 +374,13 @@ function LiveRide({ tour, route, initialMembers, onEnd }: { tour: Tour; route: T
       },
       link: (s) => {
         setLink(s);
-        if (s === 'online') toast('Tersambung lagi');
+        if (s === 'online') {
+          toast('Tersambung lagi');
+          void flushQueuedPositions(tour.id).then((r) => {
+            setQueuedGps(r.remaining);
+            if (r.flushed > 0) toast(`${r.flushed} titik GPS offline tersinkronkan`);
+          });
+        }
       },
       peerState: (id, s) => setPeerState((st) => ({ ...st, [id]: s })),
       peerPosition: (id, p) => setP2pPos((st) => ({ ...st, [id]: p })),
@@ -411,22 +443,32 @@ function LiveRide({ tour, route, initialMembers, onEnd }: { tour: Tour; route: T
         t.sendPosition(pos);
       }
       // Saat SOS aktif, posisi ke server lebih sering supaya rider lain bisa menemukan walau koneksi langsung putus.
+      // Jika sinyal mati (blank spot), simpan ke antrean lokal lalu otomatis batch-sync saat sinyal balik.
       if (nowMs - lastPosted > (sosRef.current ? 5000 : 15000)) {
         lastPosted = nowMs;
         const motionAvg = motionCount >= 3 ? Number((motionSum / motionCount).toFixed(3)) : null;
         motionSum = 0;
         motionCount = 0;
+        const payload = {
+          lat: pos.lat,
+          lng: pos.lng,
+          heading: pos.heading,
+          speed: pos.speed,
+          accuracy: c.accuracy != null && !Number.isNaN(c.accuracy) ? c.accuracy : null,
+          altitude: c.altitude != null && !Number.isNaN(c.altitude) ? c.altitude : null,
+          motion: motionAvg,
+        };
         void api
-          .position(tour.id, {
-            lat: pos.lat,
-            lng: pos.lng,
-            heading: pos.heading,
-            speed: pos.speed,
-            accuracy: c.accuracy != null && !Number.isNaN(c.accuracy) ? c.accuracy : null,
-            altitude: c.altitude != null && !Number.isNaN(c.altitude) ? c.altitude : null,
-            motion: motionAvg,
+          .position(tour.id, payload)
+          .then(() => {
+            if (getQueuedPositions(tour.id).length > 0) {
+              void flushQueuedPositions(tour.id).then((r) => setQueuedGps(r.remaining));
+            }
           })
-          .catch(() => {});
+          .catch(() => {
+            const count = enqueuePosition(tour.id, { ...payload, recorded_at: Math.floor(nowMs / 1000) });
+            setQueuedGps(count);
+          });
       }
     };
 
@@ -472,10 +514,18 @@ function LiveRide({ tour, route, initialMembers, onEnd }: { tour: Tour; route: T
     })();
 
     const clock = setInterval(() => setNow(Date.now() / 1000), 5000);
+    const onOnline = () => {
+      void flushQueuedPositions(tour.id).then((r) => {
+        setQueuedGps(r.remaining);
+        if (r.flushed > 0) toast(`${r.flushed} titik GPS offline tersinkronkan`);
+      });
+    };
+    addEventListener('online', onOnline);
 
     return () => {
       cancelled = true;
       clearInterval(clock);
+      removeEventListener('online', onOnline);
       t.stop();
       if (watchId != null) navigator.geolocation.clearWatch(watchId);
       if (typeof DeviceMotionEvent !== 'undefined') removeEventListener('devicemotion', onMotion);
@@ -514,14 +564,18 @@ function LiveRide({ tour, route, initialMembers, onEnd }: { tour: Tour; route: T
 
   // ---------- SOS: kirim, ulangi, selesai ----------
 
-  const sendSos = useCallback((reason: SosReason) => {
-    setSosSheet(false);
-    setMySos({ reason, delivered: false });
-    const p = myPosRef.current;
-    transport.current?.broadcast({ t: 'sos', reason, lat: p?.lat ?? null, lng: p?.lng ?? null, at: Date.now() / 1000 });
-  }, []);
+  const sendSos = useCallback(
+    (reason: SosReason) => {
+      setSosSheet(false);
+      setMySos({ reason, delivered: false });
+      const p = myPosRef.current;
+      savePendingSos(tour.id, { reason, lat: p?.lat ?? null, lng: p?.lng ?? null, createdAt: Date.now(), delivered: false });
+      transport.current?.broadcast({ t: 'sos', reason, lat: p?.lat ?? null, lng: p?.lng ?? null, at: Date.now() / 1000 });
+    },
+    [tour.id],
+  );
 
-  // Kirim ke server sampai berhasil (sinyal bisa putus-sambung).
+  // Kirim ke server sampai berhasil (sinyal bisa putus-sambung; juga dipicu segera saat browser kembali online).
   useEffect(() => {
     if (!mySos || mySos.delivered) return;
     let stop = false;
@@ -533,14 +587,21 @@ function LiveRide({ tour, route, initialMembers, onEnd }: { tour: Tour; route: T
         if (stop) return;
         setServerAlerts(r.alerts);
         setMySos((cur) => (cur ? { ...cur, delivered: true } : cur));
+        savePendingSos(tour.id, { reason: mySos.reason, lat: p?.lat ?? null, lng: p?.lng ?? null, createdAt: Date.now(), delivered: true });
       } catch {
         if (!stop) timer = window.setTimeout(attempt, 4000);
       }
     };
+    const onOnlineRetry = () => {
+      clearTimeout(timer);
+      void attempt();
+    };
+    addEventListener('online', onOnlineRetry);
     void attempt();
     return () => {
       stop = true;
       clearTimeout(timer);
+      removeEventListener('online', onOnlineRetry);
     };
   }, [mySos, tour.id]);
 
@@ -563,6 +624,7 @@ function LiveRide({ tour, route, initialMembers, onEnd }: { tour: Tour; route: T
   async function resolveSos() {
     resolvedAt.current = Date.now();
     setMySos(null);
+    clearPendingSos(tour.id);
     setPeerAcks([]);
     transport.current?.broadcast({ t: 'sos-off' });
     toast('Rombongan diberi tahu kamu sudah aman');
@@ -674,7 +736,7 @@ function LiveRide({ tour, route, initialMembers, onEnd }: { tour: Tour; route: T
 
   // Auto-reroute (seperti Google Maps): kalau posisi saya di luar garis rute (>120 m),
   // otomatis gambar rute jalan motor menuju titik sambung di rute utama, dan hilang saat kembali masuk (<60 m).
-  const [reroute, setReroute] = useState<RouteLine | null>(null);
+  const [reroute, setReroute] = useState<(RouteLine & { offline?: boolean; direction?: string }) | null>(null);
   const [rerouting, setRerouting] = useState(false);
   const rerouteMeta = useRef<{ lat: number; lng: number; at: number } | null>(null);
   const rerouteRef = useRef<RouteLine | null>(null);
@@ -733,7 +795,20 @@ function LiveRide({ tour, route, initialMembers, onEnd }: { tour: Tour; route: T
         if (!ctrl.signal.aborted) setReroute(res);
       })
       .catch(() => {
-        /* biarkan garis lama jika jaringan sempat putus */
+        // Fallback offline (blank spot): tetap tampilkan garis pengarah lurus + jarak & arah kompas ke rute utama!
+        if (!ctrl.signal.aborted) {
+          const directDist = Math.round(distance(myPos, target));
+          setReroute({
+            coords: [
+              [myPos.lng, myPos.lat],
+              [target.lng, target.lat],
+            ],
+            distance: directDist,
+            duration: Math.round(directDist / 10),
+            offline: true,
+            direction: compass(bearing(myPos, target)),
+          });
+        }
       })
       .finally(() => {
         if (!ctrl.signal.aborted) setRerouting(false);
@@ -788,7 +863,14 @@ function LiveRide({ tour, route, initialMembers, onEnd }: { tour: Tour; route: T
             reason={mySos.reason}
             delivered={mySos.delivered}
             helpers={myHelpers}
-            smsHref={smsLink(user.name, mySos.reason, myPos?.lat ?? null, myPos?.lng ?? null)}
+            smsHref={smsLink(user.name, mySos.reason, myPos?.lat ?? null, myPos?.lng ?? null, user.emergency_phone)}
+            lat={myPos?.lat ?? null}
+            lng={myPos?.lng ?? null}
+            onCopyCoords={() => {
+              if (!myPos) return;
+              const txt = `${myPos.lat.toFixed(6)}, ${myPos.lng.toFixed(6)}`;
+              navigator.clipboard?.writeText(txt).then(() => toast('Koordinat GPS disalin')).catch(() => {});
+            }}
             onResolve={resolveSos}
           />
         )}
@@ -842,7 +924,13 @@ function LiveRide({ tour, route, initialMembers, onEnd }: { tour: Tour; route: T
         <div className="ride-title">
           <strong>{tour.name}</strong>
           <span className={link === 'online' ? 'link-ok' : 'link-bad'}>
-            {link === 'online' ? `Kode ${tour.invite_code}` : 'Internet terputus, menyambung ulang…'}
+            {link === 'online'
+              ? queuedGps > 0
+                ? `Menyinkronkan ${queuedGps} titik GPS…`
+                : `Kode ${tour.invite_code}`
+              : queuedGps > 0
+                ? `Offline · ${queuedGps} titik GPS tersimpan aman`
+                : 'Offline · GPS & rute tetap aktif'}
           </span>
         </div>
         <button className="btn btn-float nav-btn" onClick={startNav} aria-label="Mode navigasi" title="Mode navigasi">
@@ -897,10 +985,12 @@ function LiveRide({ tour, route, initialMembers, onEnd }: { tour: Tour; route: T
 
         {(reroute || rerouting) && (
           <p className="reroute-banner" role="status">
-            <strong>Di luar rute</strong>
+            <strong>{reroute?.offline ? 'Di luar rute (offline)' : 'Di luar rute'}</strong>
             <span>
               {reroute
-                ? `Ikuti garis biru kembali ke rute (${formatDistance(reroute.distance)}, ±${formatDuration(reroute.duration)})`
+                ? reroute.offline
+                  ? `Arah ke rute: ${formatDistance(reroute.distance)} ke ${reroute.direction ?? 'rute utama'}`
+                  : `Ikuti garis biru kembali ke rute (${formatDistance(reroute.distance)}, ±${formatDuration(reroute.duration)})`
                 : 'Menghitung arah kembali ke rute…'}
             </span>
           </p>
@@ -964,7 +1054,7 @@ function NavHud(props: {
   nextStop: TourRoute['stops'][number] | null;
   nextStopNum: number;
   toNextStop: { meters: number; alongRoute: boolean } | null;
-  reroute: RouteLine | null;
+  reroute: (RouteLine & { offline?: boolean; direction?: string }) | null;
   rerouting: boolean;
   sosUsers: Set<number>;
   mySos: boolean;
@@ -994,10 +1084,12 @@ function NavHud(props: {
           <div className="nav-next is-reroute">
             <span className="nav-reroute-dot" aria-hidden="true" />
             <span className="nav-next-text">
-              <strong>Kembali ke rute</strong>
+              <strong>{props.reroute?.offline ? 'Kembali ke rute (offline)' : 'Kembali ke rute'}</strong>
               <span>
                 {props.reroute
-                  ? `${formatDistance(props.reroute.distance)} · ±${formatDuration(props.reroute.duration)}`
+                  ? props.reroute.offline
+                    ? `${formatDistance(props.reroute.distance)} ke ${props.reroute.direction ?? 'rute'}`
+                    : `${formatDistance(props.reroute.distance)} · ±${formatDuration(props.reroute.duration)}`
                   : 'Menghitung rute kembali…'}
               </span>
             </span>
@@ -1252,6 +1344,10 @@ function MicIcon({ off }: { off: boolean }) {
 }
 
 function RouteSummary({ tour, route }: { tour: Tour; route: TourRoute | null }) {
+  const { toast } = useApp();
+  const { theme } = useTheme();
+  const [dlState, setDlState] = useState<'idle' | 'busy' | 'done'>('idle');
+  const [dlProg, setDlProg] = useState('');
   const stops = route?.stops ?? [];
   const href = `#/tour/${tour.id}/rute`;
   if (stops.length < 2) {
@@ -1270,6 +1366,22 @@ function RouteSummary({ tour, route }: { tour: Tour; route: TourRoute | null }) 
   const first = stops[0];
   const last = stops[stops.length - 1];
   const middle = stops.length - 2;
+
+  async function downloadOfflineMap() {
+    const coords = route?.route?.coords;
+    if (!coords?.length) return;
+    setDlState('busy');
+    setDlProg('Menyiapkan…');
+    try {
+      const r = await prefetchRouteMap(coords, theme, (d, t) => setDlProg(`${d}/${t}`));
+      setDlState('done');
+      toast(`Peta rute tersimpan offline (${r.cached} area)`);
+    } catch {
+      setDlState('idle');
+      toast('Gagal menyimpan peta offline. Periksa koneksi internet.');
+    }
+  }
+
   return (
     <section className="route-summary">
       <div>
@@ -1285,7 +1397,14 @@ function RouteSummary({ tour, route }: { tour: Tour; route: TourRoute | null }) 
           {route?.depart_at ? `. Berangkat ${formatDay(route.depart_at)} ${formatClock(route.depart_at)}.` : '.'}
         </p>
       </div>
-      <a className="btn btn-secondary" href={href}>{tour.is_owner ? 'Ubah rute' : 'Lihat itinerary'}</a>
+      <div className="route-summary-actions">
+        <a className="btn btn-secondary btn-sm" href={href}>{tour.is_owner ? 'Ubah rute' : 'Lihat itinerary'}</a>
+        {route?.route?.coords?.length ? (
+          <button type="button" className="btn btn-quiet btn-sm" disabled={dlState === 'busy'} onClick={downloadOfflineMap}>
+            {dlState === 'busy' ? `Menyimpan peta (${dlProg})…` : dlState === 'done' ? 'Peta siap offline ✓' : 'Simpan peta offline'}
+          </button>
+        ) : null}
+      </div>
     </section>
   );
 }

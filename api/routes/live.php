@@ -106,6 +106,82 @@ function live_position(int $tourId): never
     json_out(['ok' => true]);
 }
 
+/**
+ * Sinkronisasi antrean titik GPS yang terekam saat rider melewati area tanpa sinyal (blank spot).
+ * Maksimal 150 titik per batch; timestamp divalidasi dan dideduplikasi agar aman dari replay/cheat.
+ */
+function live_positions_batch(int $tourId): never
+{
+    $uid  = require_user();
+    $tour = require_member($tourId, $uid);
+    if ($tour['ended_at'] !== null) {
+        json_out(['ok' => true, 'saved' => 0]);
+    }
+
+    $in  = body();
+    $pts = $in['points'] ?? null;
+    if (!is_array($pts)) {
+        fail('Format daftar posisi tidak valid.', 422);
+    }
+    $pts = array_slice($pts, 0, 150);
+    $now = time();
+    $minTs = max((int)$tour['created_at'] - 300, $now - 48 * 3600);
+    $maxTs = $now + 60;
+
+    $saved = 0;
+    $latest = null;
+
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        foreach ($pts as $p) {
+            if (!is_array($p)) continue;
+            $lat = filter_var($p['lat'] ?? null, FILTER_VALIDATE_FLOAT);
+            $lng = filter_var($p['lng'] ?? null, FILTER_VALIDATE_FLOAT);
+            if ($lat === false || $lng === false || abs($lat) > 90 || abs($lng) > 180) continue;
+
+            $ts = isset($p['recorded_at']) && is_numeric($p['recorded_at']) ? (int)$p['recorded_at'] : $now;
+            if ($ts < $minTs || $ts > $maxTs) continue;
+
+            // Hindari duplikat timestamp persis sama jika batch sempat ter-retry.
+            $dup = q(
+                'SELECT 1 FROM positions WHERE tour_id = ? AND user_id = ? AND recorded_at = ? LIMIT 1',
+                [$tourId, $uid, $ts]
+            )->fetchColumn();
+            if ($dup !== false) continue;
+
+            $heading  = isset($p['heading']) && is_numeric($p['heading']) ? fmod((float)$p['heading'] + 360, 360) : null;
+            $speed    = isset($p['speed']) && is_numeric($p['speed']) ? max(0, (float)$p['speed']) : null;
+            $accuracy = isset($p['accuracy']) && is_numeric($p['accuracy']) ? max(0, min(5000, (float)$p['accuracy'])) : null;
+            $altitude = isset($p['altitude']) && is_numeric($p['altitude']) ? max(-500, min(10000, (float)$p['altitude'])) : null;
+            $motion   = isset($p['motion']) && is_numeric($p['motion']) ? max(0, min(100, (float)$p['motion'])) : null;
+
+            q(
+                'INSERT INTO positions (tour_id, user_id, lat, lng, heading, speed, accuracy, altitude, motion, recorded_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                [$tourId, $uid, $lat, $lng, $heading, $speed, $accuracy, $altitude, $motion, $ts]
+            );
+            $saved++;
+            if ($latest === null || $ts >= $latest['ts']) {
+                $latest = ['lat' => $lat, 'lng' => $lng, 'heading' => $heading, 'speed' => $speed, 'ts' => $ts];
+            }
+        }
+        if ($latest !== null) {
+            q(
+                'UPDATE tour_members SET lat = ?, lng = ?, heading = ?, speed = ?, pos_at = ?, last_seen = ?
+                 WHERE tour_id = ? AND user_id = ?',
+                [$latest['lat'], $latest['lng'], $latest['heading'], $latest['speed'], $latest['ts'], $now, $tourId, $uid]
+            );
+        }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        $pdo->rollBack();
+        throw $e;
+    }
+
+    json_out(['ok' => true, 'saved' => $saved]);
+}
+
 function live_ice(): never
 {
     require_user();

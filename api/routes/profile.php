@@ -6,7 +6,7 @@ const BIKE_TYPES = ['matic', 'sport', 'naked', 'trail', 'touring', 'cruiser'];
 function profile_get(): never
 {
     $uid = require_user();
-    json_out(['user' => public_user(find_user($uid))]);
+    json_out(['user' => self_user(find_user($uid))]);
 }
 
 function profile_stats(): never
@@ -74,6 +74,10 @@ function profile_update(): never
         $plate = strtoupper(preg_replace('/[^A-Za-z0-9 ]/', '', (string)$in['plate']));
         $set['plate'] = mb_substr(trim($plate), 0, 10);
     }
+    if (array_key_exists('emergency_phone', $in)) {
+        $phone = preg_replace('/[^0-9+]/', '', (string)$in['emergency_phone']);
+        $set['emergency_phone'] = mb_substr($phone, 0, 24);
+    }
     if (!empty($in['clear_icon'])) {
         $old = find_user($uid)['icon_url'];
         delete_icon_file($old);
@@ -84,7 +88,7 @@ function profile_update(): never
         $cols = implode(', ', array_map(fn($k) => "$k = ?", array_keys($set)));
         q("UPDATE users SET $cols WHERE id = ?", [...array_values($set), $uid]);
     }
-    json_out(['user' => public_user(find_user($uid))]);
+    json_out(['user' => self_user(find_user($uid))]);
 }
 
 function profile_upload_icon(): never
@@ -126,7 +130,7 @@ function profile_upload_icon(): never
 
     $url = rtrim(config('upload_url'), '/') . '/' . $name;
     q('UPDATE users SET icon_url = ? WHERE id = ?', [$url, $uid]);
-    json_out(['user' => public_user(find_user($uid))]);
+    json_out(['user' => self_user(find_user($uid))]);
 }
 
 function delete_icon_file(?string $url): void

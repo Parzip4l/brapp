@@ -740,6 +740,7 @@ img { display: block; }
   padding: 18px 20px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg);
 }
 .route-summary > div { display: grid; gap: 4px; min-width: 0; flex: 1 1 260px; }
+.route-summary > .route-summary-actions { display: flex; flex: 0 1 auto; flex-wrap: wrap; gap: 8px; align-items: center; }
 .route-summary .section-title { margin-bottom: 2px; }
 .route-ends { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font: 600 18px/1.3 var(--font-sign); }
 .route-arrow { width: 28px; height: 3px; background: repeating-linear-gradient(90deg, var(--ink) 0 6px, transparent 6px 10px); position: relative; }
@@ -915,9 +916,23 @@ img { display: block; }
 .sos-banner-text { display: grid; gap: 2px; flex: 1 1 200px; min-width: 0; }
 .sos-banner-text strong { font: 700 18px/1.2 var(--font-sign); }
 .sos-banner-text span { font-size: 14px; opacity: .92; }
+.sos-coords {
+  display: inline-block; width: fit-content; margin-top: 4px; padding: 4px 10px;
+  border-radius: 8px; background: rgba(0, 0, 0, .28); color: #fff; opacity: 1 !important;
+  font: 700 15px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums;
+  letter-spacing: .02em; user-select: all;
+}
 .sos-banner-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .sos-btn-light { background: #fff; color: #8f1a12; min-height: 42px; font-size: 16px; padding: 0 14px; }
 .sos-btn-light:hover { background: #ffe9e6; }
+.sos-btn-sms-urgent {
+  background: var(--marking); color: var(--accent-ink); border: 2px solid #fff;
+  min-height: 46px; font-size: 16px; font-weight: 800; padding: 0 16px;
+  box-shadow: 0 0 0 4px rgba(245, 196, 0, .4);
+  animation: sos-sms-pulse 1.2s ease-in-out infinite;
+}
+.sos-btn-sms-urgent:hover { filter: brightness(1.06); }
+@keyframes sos-sms-pulse { 50% { box-shadow: 0 0 0 8px rgba(245, 196, 0, .18); } }
 .sos-strip { display: grid; gap: 8px; }
 
 .sos-overlay {

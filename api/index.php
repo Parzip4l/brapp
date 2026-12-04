@@ -47,6 +47,7 @@ $routes = [
     ['GET',   '#^/tours/{tour}/live$#',       'live_poll'],
     ['POST',  '#^/tours/{tour}/signal$#',     'live_signal'],
     ['POST',  '#^/tours/{tour}/position$#',   'live_position'],
+    ['POST',  '#^/tours/{tour}/positions/batch$#', 'live_positions_batch'],
     ['GET',   '#^/tours/{tour}/route$#',      'route_get'],
     ['POST',  '#^/tours/{tour}/route$#',      'route_save'],
     ['POST',  '#^/tours/{tour}/sos$#',        'sos_send'],

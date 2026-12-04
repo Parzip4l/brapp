@@ -13,6 +13,7 @@ CREATE TABLE users (
   bike_type     VARCHAR(20)  NOT NULL DEFAULT 'matic',
   bike_color    VARCHAR(7)   NOT NULL DEFAULT '#E0452B',
   plate         VARCHAR(10)  NOT NULL DEFAULT '',
+  emergency_phone VARCHAR(24) NOT NULL DEFAULT '',
   icon_url      VARCHAR(255) NULL,
   created_at    INT UNSIGNED NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
