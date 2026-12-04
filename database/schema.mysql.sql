@@ -70,6 +70,9 @@ CREATE TABLE positions (
   lng         DOUBLE NOT NULL,
   heading     FLOAT  NULL,
   speed       FLOAT  NULL,
+  accuracy    FLOAT  NULL,
+  altitude    FLOAT  NULL,
+  motion      FLOAT  NULL,
   recorded_at INT UNSIGNED NOT NULL,
   INDEX idx_track (tour_id, user_id, recorded_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -83,10 +86,11 @@ CREATE TABLE tour_stops (
   kind         VARCHAR(12)  NOT NULL DEFAULT 'rest',
   lat          DOUBLE NOT NULL,
   lng          DOUBLE NOT NULL,
-  stay_min     SMALLINT UNSIGNED NOT NULL DEFAULT 0,
-  note         VARCHAR(300) NOT NULL DEFAULT '',
-  leg_distance INT UNSIGNED NULL,
-  leg_duration INT UNSIGNED NULL,
+  stay_min         SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  note             VARCHAR(300) NOT NULL DEFAULT '',
+  destination_type VARCHAR(24)  NOT NULL DEFAULT '',
+  leg_distance     INT UNSIGNED NULL,
+  leg_duration     INT UNSIGNED NULL,
   INDEX idx_tour (tour_id, seq),
   FOREIGN KEY (tour_id) REFERENCES tours(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -117,8 +121,10 @@ CREATE TABLE tour_results (
   max_kmh    FLOAT NOT NULL DEFAULT 0,
   first_at   INT UNSIGNED NULL,
   last_at    INT UNSIGNED NULL,
-  track      MEDIUMTEXT NULL,
+  track               MEDIUMTEXT NULL,
   verification_status VARCHAR(16) NOT NULL DEFAULT 'verified',
+  cheat_score         SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  cheat_flags         VARCHAR(300) NOT NULL DEFAULT '[]',
   PRIMARY KEY (tour_id, user_id),
   FOREIGN KEY (tour_id) REFERENCES tours(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

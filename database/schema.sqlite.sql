@@ -59,6 +59,9 @@ CREATE TABLE IF NOT EXISTS positions (
   lng         REAL NOT NULL,
   heading     REAL NULL,
   speed       REAL NULL,
+  accuracy    REAL NULL,
+  altitude    REAL NULL,
+  motion      REAL NULL,
   recorded_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_track ON positions (tour_id, user_id, recorded_at);
@@ -71,10 +74,11 @@ CREATE TABLE IF NOT EXISTS tour_stops (
   kind         TEXT NOT NULL DEFAULT 'rest',
   lat          REAL NOT NULL,
   lng          REAL NOT NULL,
-  stay_min     INTEGER NOT NULL DEFAULT 0,
-  note         TEXT NOT NULL DEFAULT '',
-  leg_distance INTEGER NULL,
-  leg_duration INTEGER NULL
+  stay_min         INTEGER NOT NULL DEFAULT 0,
+  note             TEXT NOT NULL DEFAULT '',
+  destination_type TEXT NOT NULL DEFAULT '',
+  leg_distance     INTEGER NULL,
+  leg_duration     INTEGER NULL
 );
 CREATE INDEX IF NOT EXISTS idx_stops ON tour_stops (tour_id, seq);
 
@@ -101,8 +105,10 @@ CREATE TABLE IF NOT EXISTS tour_results (
   max_kmh    REAL NOT NULL DEFAULT 0,
   first_at   INTEGER NULL,
   last_at    INTEGER NULL,
-  track      TEXT NULL,
+  track               TEXT NULL,
   verification_status TEXT NOT NULL DEFAULT 'verified',
+  cheat_score         INTEGER NOT NULL DEFAULT 0,
+  cheat_flags         TEXT NOT NULL DEFAULT '[]',
   PRIMARY KEY (tour_id, user_id)
 );
 

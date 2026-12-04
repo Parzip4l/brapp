@@ -1945,3 +1945,28 @@ img { display: block; }
   background-position: right 14px center;
 }
 .field select:focus { outline: none; border-color: var(--ink); }
+
+/* ---------- GPS otomatis & anti-fake GPS UI ---------- */
+
+.gps-auto-note {
+  margin: 0; padding: 12px 14px; font-size: 13px; line-height: 1.45; color: var(--muted);
+  background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--go);
+  border-radius: 0 var(--r) var(--r) 0;
+}
+.gps-auto-note strong { color: var(--ink); }
+
+.stop-dest-type {
+  width: 100%; min-height: 38px; padding: 0 32px 0 10px; margin-top: 6px;
+  border: 1.5px solid var(--line); border-radius: var(--r-sm);
+  background-color: var(--surface); color: var(--ink);
+  font: 500 14px/1.2 var(--font); appearance: none; -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2378828d' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 10px center;
+}
+
+.cheat-badge {
+  display: inline-flex; width: fit-content; margin-top: 4px; padding: 2px 8px;
+  border-radius: 99px; font: 700 12px/1.25 var(--font-sign);
+}
+.cheat-badge.is-rejected { background: var(--sos-soft); color: var(--sos); }
+.cheat-badge.is-flagged { background: var(--marking-soft); color: var(--ink); border: 1px solid var(--marking); }

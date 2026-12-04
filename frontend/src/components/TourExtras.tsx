@@ -1,7 +1,7 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { useApp } from '../App';
 import { api } from '../lib/api';
-import type { DestinationCheckin, SafetyChecklistState, Stop, TourId } from '../lib/types';
+import type { SafetyChecklistState, TourId } from '../lib/types';
 
 export function SafetyChecklistBox({ tourId }: { tourId: TourId }) {
   const { toast } = useApp();
@@ -78,125 +78,11 @@ export function SafetyChecklistBox({ tourId }: { tourId: TourId }) {
   );
 }
 
-export function DestinationCheckinBox({ tourId, stops }: { tourId: TourId; stops: Stop[] }) {
-  const { toast } = useApp();
-  const [types, setTypes] = useState<Record<string, string>>({});
-  const [list, setList] = useState<DestinationCheckin[]>([]);
-  const [open, setOpen] = useState(false);
-  const [stopId, setStopId] = useState('');
-  const [name, setName] = useState('');
-  const [type, setType] = useState('mountain');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    api
-      .checkins(tourId)
-      .then((r) => {
-        setTypes(r.types);
-        setList(r.checkins);
-      })
-      .catch(() => {});
-  }, [tourId]);
-
-  function pickStop(val: string) {
-    setStopId(val);
-    const s = stops.find((x) => String(x.id) === val);
-    if (s) setName(s.name);
-  }
-
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    setError(null);
-    if (!('geolocation' in navigator)) {
-      setError('Browser ini tidak mendukung GPS.');
-      return;
-    }
-    setBusy(true);
-    try {
-      const pos = await new Promise<GeolocationPosition>((resolve, reject) =>
-        navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 15000 }),
-      );
-      const r = await api.createCheckin(tourId, {
-        name: name.trim(),
-        destination_type: type,
-        my_lat: pos.coords.latitude,
-        my_lng: pos.coords.longitude,
-        ...(stopId ? { stop_id: Number(stopId) } : {}),
-      });
-      toast(`Check-in berhasil! +${r.xp_gained} XP`);
-      setName('');
-      setStopId('');
-      setOpen(false);
-      const updated = await api.checkins(tourId);
-      setList(updated.checkins);
-    } catch (err) {
-      const msg = (err as { code?: number; message?: string }).code === 1
-        ? 'Izin lokasi GPS ditolak.'
-        : (err as Error).message || 'Gagal mengambil lokasi GPS.';
-      setError(msg);
-    } finally {
-      setBusy(false);
-    }
-  }
-
+/** Info ringkas verifikasi kunjungan otomatis via GPS & larangan Fake GPS (tanpa check-in manual). */
+export function GpsAutoNotice() {
   return (
-    <section className="checkin-box">
-      <div className="dues-head">
-        <h2 className="section-title">Check-in destinasi</h2>
-        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setOpen((v) => !v)}>
-          {open ? 'Tutup' : '+ Check-in'}
-        </button>
-      </div>
-
-      {open && (
-        <form className="panel due-form" onSubmit={submit}>
-          {stops.length > 0 && (
-            <label className="field">
-              <span>Pilih titik rute (opsional)</span>
-              <select value={stopId} onChange={(e) => pickStop(e.target.value)}>
-                <option value="">Lokasi saya saat ini</option>
-                {stops.filter((s) => s.id).map((s) => (
-                  <option key={s.id} value={String(s.id)}>{s.name}</option>
-                ))}
-              </select>
-            </label>
-          )}
-          <label className="field">
-            <span>Nama destinasi</span>
-            <input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Mis. Puncak Pass / Pantai Pangandaran"
-              maxLength={120}
-              required
-            />
-          </label>
-          <label className="field">
-            <span>Jenis destinasi</span>
-            <select value={type} onChange={(e) => setType(e.target.value)}>
-              {Object.entries(types).map(([k, label]) => (
-                <option key={k} value={k}>{label}</option>
-              ))}
-            </select>
-          </label>
-          {error && <p className="form-error" role="alert">{error}</p>}
-          <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>
-            {busy ? 'Memvalidasi GPS…' : 'Check-in sekarang (+25 XP)'}
-          </button>
-        </form>
-      )}
-
-      {list.length > 0 && (
-        <ul className="checkin-list">
-          {list.map((c) => (
-            <li key={c.destination_uid} className="checkin-row">
-              <strong>{c.name}</strong>
-              <span>{types[c.destination_type] ?? c.destination_type}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
+    <p className="gps-auto-note">
+      <strong>Kunjungan otomatis via GPS.</strong> Wilayah dan destinasi dicatat otomatis saat kamu benar-benar berkunjung (berhenti atau melambat ≥ 2 menit di lokasi). Penggunaan <strong>Fake GPS dilarang</strong> dan otomatis ditolak dari XP, badge, maupun paspor.
+    </p>
   );
 }

@@ -77,6 +77,12 @@ export function HistoryPage({ tourId }: { tourId: string }) {
                     <span className="result-id">
                       <strong>{r.name} <Plate text={r.plate} /></strong>
                       <span>{r.bike_name || 'Motor belum diisi'}</span>
+                      {r.verification_status === 'rejected' && (
+                        <span className="cheat-badge is-rejected">Terindikasi Fake GPS · tidak dihitung XP/badge</span>
+                      )}
+                      {r.verification_status === 'flagged' && (
+                        <span className="cheat-badge is-flagged">Anomali GPS · tidak dihitung XP/badge</span>
+                      )}
                     </span>
                     <ResultStats r={r} />
                   </button>

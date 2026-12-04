@@ -78,6 +78,9 @@ export interface RiderResult extends User {
   first_at: number | null;
   last_at: number | null;
   track: [number, number][];
+  verification_status?: 'verified' | 'flagged' | 'rejected';
+  cheat_score?: number;
+  cheat_flags?: string[];
 }
 
 export interface HistoryDetail {
@@ -97,6 +100,7 @@ export interface Stop {
   lng: number;
   stay_min: number;
   note: string;
+  destination_type?: string;
   leg_distance: number | null; // meter dari titik sebelumnya
   leg_duration: number | null; // detik dari titik sebelumnya
 }

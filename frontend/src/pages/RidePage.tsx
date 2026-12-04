@@ -10,7 +10,7 @@ import { setThemeLocation, setThemePref, useTheme, type ThemePref } from '../lib
 import { InviteQr } from '../components/InviteQr';
 import { RiderShowcaseModal } from '../components/RiderShowcaseModal';
 import { formatRp, TourDues } from '../components/TourDues';
-import { DestinationCheckinBox, SafetyChecklistBox } from '../components/TourExtras';
+import { GpsAutoNotice, SafetyChecklistBox } from '../components/TourExtras';
 import { inviteLink } from '../lib/invite';
 import { AlertModal, AlertStrip, MySosBanner, SosButton, SosSheet, type AlertView } from '../components/Sos';
 import { playAlarm, smsLink } from '../lib/sos';
@@ -198,7 +198,7 @@ function Lobby({
 
             <SafetyChecklistBox tourId={tour.id} />
 
-            <DestinationCheckinBox tourId={tour.id} stops={route?.stops ?? []} />
+            <GpsAutoNotice />
 
             <div className="lobby-foot-actions">
               {tour.is_owner && <FinishTourButton tour={tour} />}
@@ -300,6 +300,25 @@ function LiveRide({ tour, route, initialMembers, onEnd }: { tour: Tour; route: T
     let lastFix: { lat: number; lng: number; t: number } | null = null;
     let estSpeed: number | null = null;
 
+    // Sampling pasif getaran motor (accelerometer) untuk membantu deteksi Fake GPS di server.
+    // Tidak memunculkan popup izin di iOS; jika tidak tersedia akan mengirim null.
+    let motionSum = 0;
+    let motionCount = 0;
+    const onMotion = (ev: DeviceMotionEvent) => {
+      const a = ev.acceleration ?? ev.accelerationIncludingGravity;
+      if (!a || (a.x == null && a.y == null && a.z == null)) return;
+      const mag = ev.acceleration
+        ? Math.hypot(a.x ?? 0, a.y ?? 0, a.z ?? 0)
+        : Math.abs(Math.hypot(a.x ?? 0, a.y ?? 0, a.z ?? 0) - 9.81);
+      if (Number.isFinite(mag)) {
+        motionSum += mag;
+        motionCount++;
+      }
+    };
+    if (typeof DeviceMotionEvent !== 'undefined') {
+      addEventListener('devicemotion', onMotion);
+    }
+
     const t = new MeshTransport(tour.id, user.id, {
       members: setMembers,
       ended: () => {
@@ -394,7 +413,20 @@ function LiveRide({ tour, route, initialMembers, onEnd }: { tour: Tour; route: T
       // Saat SOS aktif, posisi ke server lebih sering supaya rider lain bisa menemukan walau koneksi langsung putus.
       if (nowMs - lastPosted > (sosRef.current ? 5000 : 15000)) {
         lastPosted = nowMs;
-        void api.position(tour.id, { lat: pos.lat, lng: pos.lng, heading: pos.heading, speed: pos.speed }).catch(() => {});
+        const motionAvg = motionCount >= 3 ? Number((motionSum / motionCount).toFixed(3)) : null;
+        motionSum = 0;
+        motionCount = 0;
+        void api
+          .position(tour.id, {
+            lat: pos.lat,
+            lng: pos.lng,
+            heading: pos.heading,
+            speed: pos.speed,
+            accuracy: c.accuracy != null && !Number.isNaN(c.accuracy) ? c.accuracy : null,
+            altitude: c.altitude != null && !Number.isNaN(c.altitude) ? c.altitude : null,
+            motion: motionAvg,
+          })
+          .catch(() => {});
       }
     };
 
@@ -446,6 +478,7 @@ function LiveRide({ tour, route, initialMembers, onEnd }: { tour: Tour; route: T
       clearInterval(clock);
       t.stop();
       if (watchId != null) navigator.geolocation.clearWatch(watchId);
+      if (typeof DeviceMotionEvent !== 'undefined') removeEventListener('devicemotion', onMotion);
       document.removeEventListener('visibilitychange', onVisible);
       void wakeLock?.release().catch(() => {});
       stopMyMeter?.();

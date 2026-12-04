@@ -83,8 +83,18 @@ export const api = {
     request<{ now: number; members: Member[]; signals: Signal[]; alerts: Alert[]; ended?: boolean }>('GET', `/tours/${id}/live?sid=${encodeURIComponent(sid)}`),
   signal: (id: TourId, to: number, kind: Signal['kind'], payload: object) =>
     request<{ ok: true }>('POST', `/tours/${id}/signal`, { to, kind, payload }),
-  position: (id: TourId, p: { lat: number; lng: number; heading: number | null; speed: number | null }) =>
-    request<{ ok: true }>('POST', `/tours/${id}/position`, p),
+  position: (
+    id: TourId,
+    p: {
+      lat: number;
+      lng: number;
+      heading: number | null;
+      speed: number | null;
+      accuracy?: number | null;
+      altitude?: number | null;
+      motion?: number | null;
+    },
+  ) => request<{ ok: true }>('POST', `/tours/${id}/position`, p),
   route: (id: TourId) => request<TourRoute>('GET', `/tours/${id}/route`),
   saveRoute: (id: TourId, data: TourRoute) => request<TourRoute>('POST', `/tours/${id}/route`, data),
   sos: (id: TourId, p: { reason: SosReason; lat?: number; lng?: number }) => request<{ alerts: Alert[] }>('POST', `/tours/${id}/sos`, p),
@@ -134,10 +144,6 @@ export const api = {
   checklist: (id: TourId) => request<SafetyChecklistState>('GET', `/tours/${id}/checklist`),
   saveChecklist: (id: TourId, checked: string[]) => request<SafetyChecklistState>('POST', `/tours/${id}/checklist`, { checked }),
   checkins: (id: TourId) => request<{ types: Record<string, string>; checkins: DestinationCheckin[] }>('GET', `/tours/${id}/checkins`),
-  createCheckin: (
-    id: TourId,
-    p: { name: string; destination_type: string; my_lat: number; my_lng: number; stop_id?: number },
-  ) => request<{ ok: true; xp_gained: number; unlocked: AchievementItem[] }>('POST', `/tours/${id}/checkins`, p),
   passport: () => request<PassportSummary>('GET', '/passport'),
   passportStamps: (params?: { province?: string; island?: string; type?: string; year?: string; page?: number }) => {
     const q = new URLSearchParams();

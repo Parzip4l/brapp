@@ -45,6 +45,8 @@ function fail(string $message, int $status = 400): never { throw new HttpError($
 require __DIR__ . '/../api/lib/gamification/Catalog.php';
 require __DIR__ . '/../api/lib/gamification/XpService.php';
 require __DIR__ . '/../api/lib/gamification/Evaluator.php';
+require __DIR__ . '/../api/lib/gamification/AntiCheat.php';
+require __DIR__ . '/../api/lib/gamification/DestinationLookup.php';
 require __DIR__ . '/../api/lib/gamification/RegionLookup.php';
 require __DIR__ . '/../api/lib/gamification/PassportService.php';
 require __DIR__ . '/../api/lib/gamification/AchievementService.php';
@@ -227,6 +229,55 @@ try {
     check($stamps['total'] >= 1, 'Passport stamps filter by island works');
     $tl = PassportService::timeline($u1, 1, 10);
     check($tl['total'] >= 4 && count($tl['timeline']) >= 4, 'Passport timeline returns completed tours');
+
+    // 14. Anti-Fake GPS detection
+    $realPts = [];
+    for ($i = 0; $i < 12; $i++) {
+        $realPts[] = [
+            'lat' => -6.2000 + $i * 0.002,
+            'lng' => 106.8000,
+            'speed' => 12.0 + ($i % 4) * 1.3,
+            'accuracy' => 4.2 + ($i % 5) * 1.7,
+            'altitude' => 25.0 + $i * 0.4,
+            'motion' => 0.85 + ($i % 3) * 0.3,
+            'recorded_at' => $t0 + $i * 15,
+        ];
+    }
+    $acReal = AntiCheat::analyze($realPts, 48.0);
+    check($acReal['status'] === 'verified' && $acReal['score'] < 40, 'Real motorcycle GPS with fluctuating accuracy & vibration is verified');
+
+    $fakePts = [];
+    for ($i = 0; $i < 12; $i++) {
+        $fakePts[] = [
+            'lat' => -6.2000 + $i * 0.002,
+            'lng' => 106.8000,
+            'speed' => 16.67,   // constant synthetic speed
+            'accuracy' => 5.0,  // constant synthetic accuracy
+            'altitude' => 0.0,
+            'motion' => 0.01,   // phone sitting motionless on desk!
+            'recorded_at' => $t0 + $i * 15,
+        ];
+    }
+    $acFake = AntiCheat::analyze($fakePts, 60.0);
+    check($acFake['status'] === 'rejected' && $acFake['score'] >= 70 && in_array('stationary_motion', $acFake['flags'], true) && in_array('constant_accuracy', $acFake['flags'], true), 'Fake GPS (constant accuracy + constant speed + motionless phone) is rejected');
+
+    // 15. GPS-only Destination Visit Detection (passing fast vs dwelling >= 2 min)
+    $passFast = [
+        ['lat' => -6.6900, 'lng' => 106.9958, 'speed' => 18.0, 'recorded_at' => $t0],
+        ['lat' => -6.7019, 'lng' => 106.9958, 'speed' => 19.0, 'recorded_at' => $t0 + 15], // single fast point at Puncak Pass
+        ['lat' => -6.7150, 'lng' => 106.9958, 'speed' => 18.0, 'recorded_at' => $t0 + 30],
+    ];
+    $visFast = DestinationLookup::detectVisitedDestinations($passFast, []);
+    check(count($visFast) === 0, 'Speeding past Puncak Pass without slowing/stopping is NOT counted as a visit');
+
+    $dwellPuncak = [
+        ['lat' => -6.6900, 'lng' => 106.9958, 'speed' => 15.0, 'recorded_at' => $t0],
+        ['lat' => -6.7019, 'lng' => 106.9958, 'speed' => 2.0,  'recorded_at' => $t0 + 60],
+        ['lat' => -6.7020, 'lng' => 106.9959, 'speed' => 0.0,  'recorded_at' => $t0 + 200], // dwelled > 2 min at Puncak Pass
+        ['lat' => -6.7150, 'lng' => 106.9958, 'speed' => 14.0, 'recorded_at' => $t0 + 300],
+    ];
+    $visDwell = DestinationLookup::detectVisitedDestinations($dwellPuncak, []);
+    check(count($visDwell) === 1 && $visDwell[0]['uid'] === 'id:puncak-pass', 'Dwelling >= 2 min at Puncak Pass automatically records destination visit');
 
     echo "\nALL {$passed} GAMIFICATION TESTS PASSED!\n";
 } finally {

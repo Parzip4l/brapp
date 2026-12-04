@@ -86,9 +86,12 @@ function live_position(int $tourId): never
     if ($lat === false || $lng === false || abs($lat) > 90 || abs($lng) > 180) {
         fail('Koordinat tidak valid.', 422);
     }
-    $heading = isset($in['heading']) && is_numeric($in['heading']) ? fmod((float)$in['heading'] + 360, 360) : null;
-    $speed   = isset($in['speed']) && is_numeric($in['speed']) ? max(0, (float)$in['speed']) : null;
-    $now     = time();
+    $heading  = isset($in['heading']) && is_numeric($in['heading']) ? fmod((float)$in['heading'] + 360, 360) : null;
+    $speed    = isset($in['speed']) && is_numeric($in['speed']) ? max(0, (float)$in['speed']) : null;
+    $accuracy = isset($in['accuracy']) && is_numeric($in['accuracy']) ? max(0, min(5000, (float)$in['accuracy'])) : null;
+    $altitude = isset($in['altitude']) && is_numeric($in['altitude']) ? max(-500, min(10000, (float)$in['altitude'])) : null;
+    $motion   = isset($in['motion']) && is_numeric($in['motion']) ? max(0, min(100, (float)$in['motion'])) : null;
+    $now      = time();
 
     q(
         'UPDATE tour_members SET lat = ?, lng = ?, heading = ?, speed = ?, pos_at = ?, last_seen = ?
@@ -96,8 +99,9 @@ function live_position(int $tourId): never
         [$lat, $lng, $heading, $speed, $now, $now, $tourId, $uid]
     );
     q(
-        'INSERT INTO positions (tour_id, user_id, lat, lng, heading, speed, recorded_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        [$tourId, $uid, $lat, $lng, $heading, $speed, $now]
+        'INSERT INTO positions (tour_id, user_id, lat, lng, heading, speed, accuracy, altitude, motion, recorded_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [$tourId, $uid, $lat, $lng, $heading, $speed, $accuracy, $altitude, $motion, $now]
     );
     json_out(['ok' => true]);
 }

@@ -21,21 +21,38 @@ function tours_finish(int $tourId): never
     }
 
     $now = time();
+    $tourStops = q('SELECT name, destination_type, lat, lng FROM tour_stops WHERE tour_id = ? ORDER BY seq', [$tourId])->fetchAll();
+    $gpsContext = [];
+
     $pdo = db();
     $pdo->beginTransaction();
     try {
         $users = q('SELECT DISTINCT user_id FROM positions WHERE tour_id = ?', [$tourId])->fetchAll(PDO::FETCH_COLUMN);
         foreach ($users as $userId) {
             $pts = q(
-                'SELECT lat, lng, speed, recorded_at FROM positions WHERE tour_id = ? AND user_id = ? ORDER BY recorded_at, id',
+                'SELECT lat, lng, speed, accuracy, altitude, motion, recorded_at FROM positions WHERE tour_id = ? AND user_id = ? ORDER BY recorded_at, id',
                 [$tourId, $userId]
             )->fetchAll();
-            $r = summarize_track($pts);
+            $r  = summarize_track($pts);
+            $ac = AntiCheat::analyze($pts, (float)$r['avg']);
+
+            // Deteksi destinasi & titik singgah wilayah otomatis dari GPS mentah sebelum positions dibersihkan.
+            if ($ac['status'] === 'verified') {
+                $gpsContext[(int)$userId] = [
+                    'destinations'  => DestinationLookup::detectVisitedDestinations($pts, $tourStops),
+                    'region_points' => DestinationLookup::extractRegionVisitPoints($pts),
+                ];
+            }
+
             q('DELETE FROM tour_results WHERE tour_id = ? AND user_id = ?', [$tourId, $userId]);
             q(
-                'INSERT INTO tour_results (tour_id, user_id, distance_m, moving_s, avg_kmh, max_kmh, first_at, last_at, track)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-                [$tourId, $userId, $r['distance'], $r['moving'], $r['avg'], $r['max'], $r['first'], $r['last'], json_encode($r['track'])]
+                'INSERT INTO tour_results (tour_id, user_id, distance_m, moving_s, avg_kmh, max_kmh, first_at, last_at, track, verification_status, cheat_score, cheat_flags)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                [
+                    $tourId, $userId, $r['distance'], $r['moving'], $r['avg'], $r['max'],
+                    $r['first'], $r['last'], json_encode($r['track']),
+                    $ac['status'], $ac['score'], json_encode($ac['flags']),
+                ]
             );
         }
         q('DELETE FROM positions WHERE tour_id = ?', [$tourId]);
@@ -48,9 +65,9 @@ function tours_finish(int $tourId): never
         throw $e;
     }
 
-    // Evaluasi achievement & XP secara atomik dan idempoten untuk semua rider di tour ini.
+    // Evaluasi achievement, destinasi otomatis GPS, wilayah & XP secara atomik dan idempoten.
     try {
-        AchievementService::onTourFinished($tourId, false);
+        AchievementService::onTourFinished($tourId, false, $gpsContext);
     } catch (Throwable $e) {
         error_log('[brapp] achievement evaluation error on tour ' . $tourId . ': ' . $e->getMessage());
     }
@@ -131,9 +148,12 @@ function history_show(int $tourId): never
             'moving'   => (int)$r['moving_s'],
             'avg_kmh'  => round((float)$r['avg_kmh'], 1),
             'max_kmh'  => round((float)$r['max_kmh'], 1),
-            'first_at' => $r['first_at'] === null ? null : (int)$r['first_at'],
-            'last_at'  => $r['last_at'] === null ? null : (int)$r['last_at'],
-            'track'    => json_decode((string)$r['track'], true) ?: [],
+            'first_at'            => $r['first_at'] === null ? null : (int)$r['first_at'],
+            'last_at'             => $r['last_at'] === null ? null : (int)$r['last_at'],
+            'track'               => json_decode((string)$r['track'], true) ?: [],
+            'verification_status' => (string)($r['verification_status'] ?? 'verified'),
+            'cheat_score'         => (int)($r['cheat_score'] ?? 0),
+            'cheat_flags'         => json_decode((string)($r['cheat_flags'] ?? '[]'), true) ?: [],
         ], $results),
         'alerts'  => array_map(fn($a) => [
             'name'        => $names[(int)$a['user_id']] ?? 'Rider',

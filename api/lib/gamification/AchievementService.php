@@ -20,9 +20,13 @@ final class AchievementService
         return $row;
     }
 
-    /** Validasi anti-cheat sederhana untuk 1 baris tour_results. */
+    /** Validasi anti-cheat untuk 1 baris tour_results (menghormati hasil AntiCheat::analyze jika sudah flagged/rejected). */
     public static function classifyResult(array $r): string
     {
+        $existing = (string)($r['verification_status'] ?? 'verified');
+        if ($existing === 'rejected' || $existing === 'flagged') {
+            return $existing;
+        }
         $dist   = (int)($r['distance_m'] ?? 0);
         $moving = (int)($r['moving_s'] ?? 0);
         $avg    = (float)($r['avg_kmh'] ?? 0);
@@ -39,8 +43,10 @@ final class AchievementService
     /**
      * Evaluasi pencapaian saat sebuah tour selesai (dipanggil dari tours_finish atau CLI backfill).
      * Idempoten: aman dipanggil ulang tanpa menggandakan statistik, badge, atau XP.
+     *
+     * @param array<int, array{destinations?: array, region_points?: array}> $gpsContext Deteksi otomatis dari positions mentah per user_id
      */
-    public static function onTourFinished(int $tourId, bool $silent = false): array
+    public static function onTourFinished(int $tourId, bool $silent = false, array $gpsContext = []): array
     {
         $tour = q('SELECT * FROM tours WHERE id = ?', [$tourId])->fetch();
         if (!$tour || $tour['ended_at'] === null) {
@@ -225,10 +231,36 @@ final class AchievementService
                     $xpGained += (int)$a['xp'];
                 }
 
-                // Evaluasi wilayah administratif (Territory Hunter, Island Hopper, Border Crosser) & stempel paspor.
+                // Evaluasi destinasi & wilayah administratif OTOMATIS dari jejak GPS (tanpa check-in manual).
                 if ($isQualifyingTour && class_exists('PassportService')) {
-                    $trackCoords = json_decode((string)($r['track'] ?? '[]'), true) ?: [];
-                    $tourStops = q('SELECT lat, lng FROM tour_stops WHERE tour_id = ? ORDER BY seq', [$tourId])->fetchAll();
+                    $ctx = $gpsContext[$uid] ?? [];
+                    // 1. Destinasi otomatis dari GPS dwell/slow-down (katalog populer + tour_stops bertag)
+                    foreach ($ctx['destinations'] ?? [] as $dest) {
+                        $dRes = self::onDestinationVisited(
+                            $uid,
+                            (string)$dest['uid'],
+                            (string)$dest['name'],
+                            (string)$dest['type'],
+                            (float)$dest['lat'],
+                            (float)$dest['lng'],
+                            $tourPublicId,
+                            true // notifikasi digabung jadi 1 di akhir event tour ini
+                        );
+                        $xpGained += (int)$dRes['xp_gained'];
+                        foreach ($dRes['unlocked'] as $da) {
+                            $unlocked[] = $da;
+                        }
+                    }
+
+                    // 2. Wilayah administratif dari titik dwell GPS (bukan sekadar melintas) + titik awal/akhir
+                    $regionPoints = $ctx['region_points'] ?? null;
+                    if ($regionPoints !== null) {
+                        $trackCoords = [];
+                        $tourStops = $regionPoints;
+                    } else {
+                        $trackCoords = json_decode((string)($r['track'] ?? '[]'), true) ?: [];
+                        $tourStops = q('SELECT lat, lng FROM tour_stops WHERE tour_id = ? ORDER BY seq', [$tourId])->fetchAll();
+                    }
                     $regRes = PassportService::recordRegionsFromTour($uid, $tourId, $tourPublicId, $trackCoords, $tourStops, $tourEndedAt, $silent);
                     $xpGained += (int)$regRes['xp_gained'];
                     foreach ($regRes['unlocked'] as $ra) {

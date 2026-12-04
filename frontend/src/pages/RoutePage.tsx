@@ -235,6 +235,26 @@ export function RoutePage({ tourId }: { tourId: string }) {
                           </div>
                         )}
                         <input className="stop-note" value={s.note} placeholder="Catatan, misalnya: isi full di sini" aria-label={`Catatan titik ${i + 1}`} onChange={(e) => patch(s.key, { note: e.target.value })} maxLength={300} />
+                        {s.kind !== 'start' && (
+                          <select
+                            className="stop-dest-type"
+                            aria-label={`Kategori destinasi titik ${i + 1}`}
+                            value={s.destination_type ?? ''}
+                            onChange={(e) => patch(s.key, { destination_type: e.target.value })}
+                          >
+                            <option value="">Kategori destinasi (opsional, untuk badge otomatis GPS)</option>
+                            <option value="mountain">Gunung / Dataran Tinggi</option>
+                            <option value="beach">Pantai / Pesisir</option>
+                            <option value="camping">Camping Ground</option>
+                            <option value="waterfall">Air Terjun</option>
+                            <option value="lake">Danau / Waduk</option>
+                            <option value="landmark">Landmark</option>
+                            <option value="historical">Situs Sejarah</option>
+                            <option value="attraction">Objek Wisata</option>
+                            <option value="meeting_point">Titik Kumpul Komunitas</option>
+                            <option value="other">Destinasi Lainnya</option>
+                          </select>
+                        )}
                       </>
                     ) : (
                       <>

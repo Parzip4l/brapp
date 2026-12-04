@@ -6,6 +6,8 @@ require __DIR__ . '/lib/bootstrap.php';
 require __DIR__ . '/lib/gamification/Catalog.php';
 require __DIR__ . '/lib/gamification/XpService.php';
 require __DIR__ . '/lib/gamification/Evaluator.php';
+require __DIR__ . '/lib/gamification/AntiCheat.php';
+require __DIR__ . '/lib/gamification/DestinationLookup.php';
 require __DIR__ . '/lib/gamification/RegionLookup.php';
 require __DIR__ . '/lib/gamification/PassportService.php';
 require __DIR__ . '/lib/gamification/AchievementService.php';
@@ -70,7 +72,6 @@ $routes = [
     ['GET',   '#^/tours/{tour}/checklist$#',  'checklist_get'],
     ['POST',  '#^/tours/{tour}/checklist$#',  'checklist_save'],
     ['GET',   '#^/tours/{tour}/checkins$#',   'checkins_list'],
-    ['POST',  '#^/tours/{tour}/checkins$#',   'checkins_create'],
     ['GET',   '#^/passport$#',                'passport_get'],
     ['GET',   '#^/passport/stamps$#',         'passport_stamps'],
     ['GET',   '#^/passport/timeline$#',       'passport_timeline'],

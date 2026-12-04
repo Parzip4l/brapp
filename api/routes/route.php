@@ -26,10 +26,11 @@ function route_payload(array $tour): array
             'kind'         => $s['kind'],
             'lat'          => (float)$s['lat'],
             'lng'          => (float)$s['lng'],
-            'stay_min'     => (int)$s['stay_min'],
-            'note'         => $s['note'],
-            'leg_distance' => $s['leg_distance'] === null ? null : (int)$s['leg_distance'],
-            'leg_duration' => $s['leg_duration'] === null ? null : (int)$s['leg_duration'],
+            'stay_min'         => (int)$s['stay_min'],
+            'note'             => $s['note'],
+            'destination_type' => (string)($s['destination_type'] ?? ''),
+            'leg_distance'     => $s['leg_distance'] === null ? null : (int)$s['leg_distance'],
+            'leg_duration'     => $s['leg_duration'] === null ? null : (int)$s['leg_duration'],
         ], $stops),
         'route' => $tour['route_coords'] ? [
             'coords'   => json_decode($tour['route_coords'], true),
@@ -69,15 +70,20 @@ function route_save(int $tourId): never
             fail('Koordinat titik ke-' . ($i + 1) . ' tidak valid.', 422);
         }
         $kind = in_array($s['kind'] ?? '', STOP_KINDS, true) ? $s['kind'] : 'other';
+        $dtype = (string)($s['destination_type'] ?? '');
+        if ($dtype !== '' && !array_key_exists($dtype, AchievementCatalog::DESTINATION_TYPES)) {
+            $dtype = '';
+        }
         $clean[] = [
-            'name'         => mb_substr(trim((string)($s['name'] ?? '')) ?: 'Titik ' . ($i + 1), 0, 120),
-            'kind'         => $kind,
-            'lat'          => $lat,
-            'lng'          => $lng,
-            'stay_min'     => max(0, min(1440, (int)($s['stay_min'] ?? 0))),
-            'note'         => mb_substr(trim((string)($s['note'] ?? '')), 0, 300),
-            'leg_distance' => isset($s['leg_distance']) ? max(0, (int)$s['leg_distance']) : null,
-            'leg_duration' => isset($s['leg_duration']) ? max(0, (int)$s['leg_duration']) : null,
+            'name'             => mb_substr(trim((string)($s['name'] ?? '')) ?: 'Titik ' . ($i + 1), 0, 120),
+            'kind'             => $kind,
+            'lat'              => $lat,
+            'lng'              => $lng,
+            'stay_min'         => max(0, min(1440, (int)($s['stay_min'] ?? 0))),
+            'note'             => mb_substr(trim((string)($s['note'] ?? '')), 0, 300),
+            'destination_type' => $dtype,
+            'leg_distance'     => isset($s['leg_distance']) ? max(0, (int)$s['leg_distance']) : null,
+            'leg_duration'     => isset($s['leg_duration']) ? max(0, (int)$s['leg_duration']) : null,
         ];
     }
 
@@ -103,9 +109,9 @@ function route_save(int $tourId): never
         q('DELETE FROM tour_stops WHERE tour_id = ?', [$tourId]);
         foreach ($clean as $i => $s) {
             q(
-                'INSERT INTO tour_stops (tour_id, seq, name, kind, lat, lng, stay_min, note, leg_distance, leg_duration)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-                [$tourId, $i, $s['name'], $s['kind'], $s['lat'], $s['lng'], $s['stay_min'], $s['note'], $s['leg_distance'], $s['leg_duration']]
+                'INSERT INTO tour_stops (tour_id, seq, name, kind, lat, lng, stay_min, note, destination_type, leg_distance, leg_duration)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                [$tourId, $i, $s['name'], $s['kind'], $s['lat'], $s['lng'], $s['stay_min'], $s['note'], $s['destination_type'], $s['leg_distance'], $s['leg_duration']]
             );
         }
         q(
