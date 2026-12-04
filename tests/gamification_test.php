@@ -45,7 +45,14 @@ function fail(string $message, int $status = 400): never { throw new HttpError($
 require __DIR__ . '/../api/lib/gamification/Catalog.php';
 require __DIR__ . '/../api/lib/gamification/XpService.php';
 require __DIR__ . '/../api/lib/gamification/Evaluator.php';
+require __DIR__ . '/../api/lib/gamification/RegionLookup.php';
+require __DIR__ . '/../api/lib/gamification/PassportService.php';
 require __DIR__ . '/../api/lib/gamification/AchievementService.php';
+
+function find_user(int $id): array { return q('SELECT * FROM users WHERE id = ?', [$id])->fetch(); }
+function public_user(array $u): array {
+    return ['id' => (int)$u['id'], 'name' => $u['name'], 'bike_name' => $u['bike_name'], 'bike_type' => $u['bike_type'], 'bike_color' => $u['bike_color'], 'plate' => $u['plate'], 'icon_url' => $u['icon_url']];
+}
 
 db()->exec(file_get_contents(__DIR__ . '/../database/schema.sqlite.sql'));
 
@@ -183,6 +190,43 @@ try {
     $denied = false;
     try { AchievementService::publicShowcase($u3, $u1); } catch (HttpError $e) { $denied = $e->status === 403; }
     check($denied, 'Stranger without shared tour cannot view rider showcase (403)');
+
+    // 13. Phase 3: RegionLookup + Territory Hunter + Border Crosser + Island Hopper + Passport Summary/Stamps/Timeline
+    $jkt = RegionLookup::findRegion(-6.1754, 106.8272);
+    $bdg = RegionLookup::findRegion(-6.9175, 107.6191);
+    $dps = RegionLookup::findRegion(-8.6705, 115.2126);
+    check($jkt && $jkt['name'] === 'Jakarta' && $bdg && $bdg['name'] === 'Bandung' && $dps && $dps['island'] === 'bali_nustra', 'RegionLookup resolves Jakarta, Bandung, and Denpasar');
+
+    // Tour lintas provinsi (Jakarta -> Bogor -> Bandung = 3 kota, 2 provinsi -> Territory Hunter Bronze + Border Crosser)
+    q('INSERT INTO tours (public_id, name, invite_code, owner_id, created_at, ended_at) VALUES (?, ?, ?, ?, ?, ?)', ['tourjktbdg01', 'Jakarta Bandung', 'JKTBDG', $u1, $t0 + 300000, $t0 + 315000]);
+    $tidJb = (int)db()->lastInsertId();
+    q('INSERT INTO tour_stops (tour_id, seq, name, kind, lat, lng) VALUES (?, 0, ?, ?, ?, ?), (?, 1, ?, ?, ?, ?), (?, 2, ?, ?, ?, ?)',
+        [$tidJb, 'Monas', 'start', -6.1754, 106.8272, $tidJb, 'Bogor', 'rest', -6.5971, 106.8060, $tidJb, 'Bandung', 'finish', -6.9175, 107.6191]);
+    q('INSERT INTO tour_results (tour_id, user_id, distance_m, moving_s, avg_kmh, max_kmh, first_at, last_at, track) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [$tidJb, $u1, 178000, 14400, 44.5, 80.0, $t0 + 300000, $t0 + 314400, json_encode([[106.8272, -6.1754], [107.6191, -6.9175]])]);
+    AchievementService::onTourFinished($tidJb, true);
+
+    $u1Codes = q('SELECT achievement_code FROM rider_achievements WHERE user_id = ?', [$u1])->fetchAll(PDO::FETCH_COLUMN);
+    check(in_array('territory.bronze', $u1Codes, true), '3 unique cities unlocks territory.bronze (Local Explorer)');
+    check(in_array('special.border_crosser', $u1Codes, true), 'Cross-province tour unlocks special.border_crosser');
+
+    // Tour di Bali -> Island Hopper (2 pulau berbeda: jawa + bali_nustra)
+    q('INSERT INTO tours (public_id, name, invite_code, owner_id, created_at, ended_at) VALUES (?, ?, ?, ?, ?, ?)', ['tourbali0001', 'Bali Loop', 'BALI01', $u1, $t0 + 400000, $t0 + 410000]);
+    $tidBali = (int)db()->lastInsertId();
+    q('INSERT INTO tour_results (tour_id, user_id, distance_m, moving_s, avg_kmh, max_kmh, first_at, last_at, track) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [$tidBali, $u1, 45000, 3600, 45.0, 70.0, $t0 + 400000, $t0 + 403600, json_encode([[115.2126, -8.6705], [115.3255, -8.5441]])]);
+    AchievementService::onTourFinished($tidBali, true);
+
+    $u1Codes = q('SELECT achievement_code FROM rider_achievements WHERE user_id = ?', [$u1])->fetchAll(PDO::FETCH_COLUMN);
+    check(in_array('special.island_hopper', $u1Codes, true), 'Visiting 2 islands unlocks special.island_hopper');
+
+    $pass = PassportService::summary($u1);
+    check($pass['stats']['visited_cities'] >= 4 && $pass['stats']['visited_islands'] === 2, 'Passport summary counts visited cities & islands accurately');
+    check($pass['exploration']['total_provinces'] === 38 && $pass['exploration']['provinces_pct'] > 0, 'Passport computes Indonesia exploration % from reference dataset');
+    $stamps = PassportService::stamps($u1, ['island' => 'bali_nustra']);
+    check($stamps['total'] >= 1, 'Passport stamps filter by island works');
+    $tl = PassportService::timeline($u1, 1, 10);
+    check($tl['total'] >= 4 && count($tl['timeline']) >= 4, 'Passport timeline returns completed tours');
 
     echo "\nALL {$passed} GAMIFICATION TESTS PASSED!\n";
 } finally {

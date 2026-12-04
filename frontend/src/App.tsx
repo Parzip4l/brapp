@@ -9,6 +9,7 @@ import { RoutePage } from './pages/RoutePage';
 import { HistoryPage } from './pages/HistoryPage';
 import { HistoryListPage } from './pages/HistoryListPage';
 import { AchievementsPage } from './pages/AchievementsPage';
+import { PassportPage } from './pages/PassportPage';
 import { AchievementUnlockModal } from './components/AchievementUnlockModal';
 import { JoinPage } from './pages/JoinPage';
 
@@ -78,6 +79,7 @@ export function App() {
     else if (achCat) page = <AchievementsPage key={`cat-${achCat[1]}`} categoryCode={achCat[1]} />;
     else if (achDet) page = <AchievementsPage key={`ach-${achDet[1]}`} achievementCode={achDet[1]} />;
     else if (path === '/pencapaian') page = <AchievementsPage />;
+    else if (path === '/paspor') page = <PassportPage />;
     else if (route) page = <RoutePage key={route[1]} tourId={route[1]} />;
     else if (ride) page = <RidePage key={ride[1]} tourId={ride[1]} />;
     else if (path === '/profil/edit') page = <ProfilePage section="edit" />;

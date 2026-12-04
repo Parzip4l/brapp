@@ -271,3 +271,63 @@ export interface RiderShowcase {
     active_months: number;
   };
 }
+
+export interface PassportSummary {
+  rider: User & { member_since: number };
+  level: RiderLevelInfo;
+  stats: {
+    total_distance_m: number;
+    completed_tours: number;
+    visited_cities: number;
+    visited_provinces: number;
+    visited_islands: number;
+    visited_destinations: number;
+    unlocked_achievements: number;
+    total_stamps: number;
+  };
+  exploration: {
+    provinces_pct: number;
+    cities_pct: number;
+    islands_pct: number;
+    total_provinces: number;
+    total_cities: number;
+    total_islands: number;
+    dataset_version: string;
+  };
+  islands: Record<string, string>;
+  provinces: string[];
+  map_points: {
+    type: 'region' | 'destination';
+    label: string;
+    province: string;
+    island: string;
+    lat: number;
+    lng: number;
+    visit_count: number;
+    last_visit: number;
+  }[];
+}
+
+export interface PassportStamp {
+  id: number;
+  stamp_type: 'region' | 'destination';
+  label: string;
+  province_name: string;
+  island_code: string;
+  destination_type: string;
+  first_visit_at: number;
+  last_visit_at: number;
+  visit_count: number;
+  source_tour_public_id: string | null;
+}
+
+export interface PassportTimelineItem {
+  tour_id: string;
+  name: string;
+  ended_at: number;
+  distance_m: number;
+  moving_s: number;
+  avg_kmh: number;
+  verification_status: string;
+  stamps: { label: string; stamp_type: string }[];
+}

@@ -1377,8 +1377,8 @@ img { display: block; }
 
 .bottom-nav {
   position: fixed; z-index: 20; left: 0; right: 0; bottom: 0;
-  display: grid; grid-template-columns: repeat(3, 1fr);
-  padding: 6px 12px calc(6px + var(--safe-bottom));
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  padding: 6px 8px calc(6px + var(--safe-bottom));
   background: color-mix(in srgb, var(--surface) 92%, transparent);
   backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
   border-top: 1px solid var(--line);
@@ -1735,3 +1735,182 @@ img { display: block; }
 .showcase-stats dd { margin: 2px 0 0; font: 700 18px/1.2 var(--font-sign); font-variant-numeric: tabular-nums; }
 .showcase-badges { display: grid; gap: 8px; }
 .showcase-badges h3 { margin: 0; font: 700 15px/1.2 var(--font-sign); }
+
+/* ---------- perbaikan responsif, filter, & tema siang/malam achievement ---------- */
+
+.ach-shell { min-width: 0; overflow-x: clip; }
+.ach-stack, .ach-card, .ach-hero { min-width: 0; }
+
+/* Hero card mengikuti tema siang & malam aplikasi (tidak dipaksa gelap di mode siang) */
+.ach-hero {
+  background: var(--surface); color: var(--ink);
+  border: 1px solid var(--line); border-top: 4px solid var(--marking);
+  box-shadow: 0 4px 16px var(--shadow);
+}
+.ach-rank-kicker { color: var(--muted); opacity: 1; }
+.ach-rank-sub { color: var(--muted); opacity: 1; }
+.ach-xp-pill strong { color: var(--ink); }
+.ach-xp-pill span { color: var(--muted); opacity: 1; }
+.ach-hero-foot { color: var(--muted); opacity: 1; }
+.ach-hero-foot strong { color: var(--ink); }
+.ach-hero .ach-bar { background: var(--line-soft); }
+
+@media (max-width: 480px) {
+  .ach-hero { padding: 16px; }
+  .ach-hero-top { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .ach-xp-pill { text-align: left; }
+  .ach-rank-title { font-size: 24px; }
+}
+
+/* Filter chips & select yang match dengan gaya Brendy App */
+.ach-filters { display: grid; gap: 10px; }
+.filter-chips {
+  display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px;
+  scrollbar-width: none;
+}
+.filter-chips::-webkit-scrollbar { display: none; }
+.filter-chip {
+  flex: none; min-height: 36px; padding: 0 14px; border-radius: 99px; cursor: pointer;
+  background: var(--surface); color: var(--muted); border: 1.5px solid var(--line);
+  font: 600 14px/1 var(--font-sign); transition: background-color .15s, color .15s, border-color .15s;
+}
+.filter-chip:hover { color: var(--ink); border-color: var(--line-strong); }
+.filter-chip.is-active { background: var(--fill-strong); color: var(--on-fill); border-color: transparent; }
+
+.filter-selects { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 360px) { .filter-selects { grid-template-columns: 1fr; } }
+.filter-selects select {
+  width: 100%; min-width: 0; min-height: 42px; padding: 0 32px 0 12px;
+  border-radius: var(--r); background-color: var(--surface); color: var(--ink);
+  border: 1.5px solid var(--line); font: 600 14px/1 var(--font-sign);
+  appearance: none; -webkit-appearance: none; cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2378828d' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 10px center;
+}
+.filter-selects select:focus { outline: none; border-color: var(--ink); }
+
+/* Responsive grid & kontras card di mode siang maupun malam */
+.featured-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 360px) { .featured-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.badge-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (min-width: 560px) { .badge-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 720px) { .badge-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+.badge-tile { min-width: 0; background: var(--surface-2); border: 1px solid var(--line); }
+.badge-tile.is-surface { background: var(--surface); border: 1px solid var(--line); }
+.badge-tile strong, .badge-tile span {
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+}
+
+.cat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (min-width: 640px) { .cat-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.cat-card { min-width: 0; background: var(--surface-2); border: 1px solid var(--line); }
+.cat-card strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.milestone-row, .recent-row { background: var(--surface-2); border: 1px solid var(--line); min-width: 0; }
+.milestone-top { flex-wrap: wrap; }
+.milestone-meta { flex-wrap: wrap; }
+.recent-row > div { min-width: 0; }
+.recent-row strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tier-pill {
+  padding: 2px 7px; border-radius: 99px;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+.showcase-rank { background: var(--surface-2); color: var(--ink); border: 1px solid var(--line); }
+.showcase-rank span { color: var(--muted); opacity: 1; }
+
+/* ---------- fix tuntas responsif koleksi & Digital Touring Passport (Phase 3) ---------- */
+
+.ach-shell,
+.ach-stack,
+.ach-filters,
+.ach-card,
+.passport-shell {
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  max-width: 720px;
+}
+.ach-stack,
+.ach-filters,
+.ach-card { max-width: 100%; }
+.filter-chips { flex-wrap: wrap; overflow-x: visible; }
+.filter-selects.is-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 520px) { .filter-selects.is-three { grid-template-columns: 1fr; } }
+
+.passport-shell {
+  margin: 0 auto;
+  padding: 8px 16px calc(44px + var(--safe-bottom));
+  display: grid; gap: 16px;
+}
+.passport-cover {
+  background: var(--surface); color: var(--ink);
+  border: 1px solid var(--line); border-top: 4px solid var(--marking);
+  border-radius: var(--r-lg); padding: 18px; display: grid; gap: 16px;
+  box-shadow: 0 4px 16px var(--shadow);
+}
+.passport-cover-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.passport-kicker { font: 700 12px/1 var(--font-sign); color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }
+.passport-name { margin: 4px 0 2px; font: 800 26px/1.1 var(--font-sign); }
+.passport-sub { margin: 0; font-size: 13px; color: var(--muted); }
+.passport-avatar { display: grid; justify-items: center; gap: 6px; flex: none; }
+
+.passport-metrics {
+  margin: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px;
+}
+@media (max-width: 440px) { .passport-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.passport-metrics div {
+  padding: 10px; border-radius: var(--r); background: var(--surface-2); border: 1px solid var(--line-soft);
+}
+.passport-metrics dt { font-size: 12px; color: var(--muted); }
+.passport-metrics dd { margin: 2px 0 0; font: 700 19px/1.1 var(--font-sign); font-variant-numeric: tabular-nums; }
+
+.passport-explore { display: grid; gap: 6px; padding-top: 12px; border-top: 1px solid var(--line-soft); }
+.passport-explore-row { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; flex-wrap: wrap; }
+.passport-explore-row strong { font-family: var(--font-sign); font-variant-numeric: tabular-nums; }
+.passport-explore-sub { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); flex-wrap: wrap; font-variant-numeric: tabular-nums; }
+
+.stamp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (min-width: 560px) { .stamp-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.stamp-card {
+  display: grid; gap: 4px; padding: 14px 12px; border-radius: var(--r);
+  background: var(--surface); border: 2px dashed var(--line-strong);
+  text-align: center; min-width: 0;
+}
+.stamp-card.is-region { border-color: #62b4c8; }
+.stamp-card.is-destination { border-color: #d4af37; }
+.stamp-kind { font: 700 10px/1 var(--font-sign); letter-spacing: .1em; color: var(--muted); }
+.stamp-label { font: 800 17px/1.2 var(--font-sign); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stamp-prov { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stamp-foot {
+  display: flex; justify-content: space-between; gap: 6px; margin-top: 6px; padding-top: 6px;
+  border-top: 1px solid var(--line-soft); font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums;
+}
+
+.passport-map {
+  height: min(56dvh, 440px); width: 100%; border-radius: var(--r-lg); overflow: hidden;
+  border: 1px solid var(--line); background: var(--map-bg); isolation: isolate;
+}
+.passport-pin {
+  width: 16px; height: 16px; border-radius: 50%;
+  border: 2.5px solid #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, .4); cursor: pointer;
+}
+.passport-pin.is-region { background: #62b4c8; }
+.passport-pin.is-destination { background: #f5c400; }
+
+.passport-timeline { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.tl-card {
+  display: grid; gap: 6px; padding: 14px 16px; border-radius: var(--r-lg);
+  background: var(--surface); border: 1px solid var(--line);
+  text-decoration: none; color: var(--ink);
+}
+.tl-card:hover { border-color: var(--line-strong); }
+.tl-head { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.tl-head strong { font: 700 17px/1.2 var(--font-sign); }
+.tl-head span { font-size: 13px; color: var(--muted); }
+.tl-meta { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.tl-stamps { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.tl-stamp-chip {
+  padding: 2px 8px; border-radius: 99px; background: var(--surface-2); border: 1px solid var(--line);
+  font: 600 12px/1.3 var(--font-sign);
+}

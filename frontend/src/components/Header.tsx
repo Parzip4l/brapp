@@ -4,11 +4,12 @@ import { setThemePref, useTheme } from '../lib/theme';
 import { Bike } from './Bike';
 import { NotificationBell } from './NotificationBell';
 
-function useCurrentTab(): 'home' | 'history' | 'profile' {
-  const read = (): 'home' | 'history' | 'profile' => {
+function useCurrentTab(): 'home' | 'history' | 'achievements' | 'profile' {
+  const read = (): 'home' | 'history' | 'achievements' | 'profile' => {
     const h = location.hash.replace(/^#/, '') || '/';
     if (h.startsWith('/riwayat')) return 'history';
-    if (h.startsWith('/profil') || h.startsWith('/pencapaian')) return 'profile';
+    if (h.startsWith('/pencapaian')) return 'achievements';
+    if (h.startsWith('/profil')) return 'profile';
     return 'home';
   };
   const [tab, setTab] = useState(read);
@@ -34,6 +35,7 @@ export function Header() {
           <nav className="desktop-nav" aria-label="Navigasi utama">
             <a className={`nav-pill ${tab === 'home' ? 'is-active' : ''}`} href="#/">Beranda</a>
             <a className={`nav-pill ${tab === 'history' ? 'is-active' : ''}`} href="#/riwayat">Riwayat</a>
+            <a className={`nav-pill ${tab === 'achievements' ? 'is-active' : ''}`} href="#/pencapaian">Pencapaian</a>
             <a className={`me-chip ${tab === 'profile' ? 'is-active' : ''}`} href="#/profil" aria-label="Buka profil">
               <span className="me-chip-bike">
                 <Bike user={user} size={16} />
@@ -54,6 +56,10 @@ export function Header() {
         <a className={`bottom-nav-item ${tab === 'history' ? 'is-active' : ''}`} href="#/riwayat" aria-current={tab === 'history' ? 'page' : undefined}>
           <HistoryIcon active={tab === 'history'} />
           <span>Riwayat</span>
+        </a>
+        <a className={`bottom-nav-item ${tab === 'achievements' ? 'is-active' : ''}`} href="#/pencapaian" aria-current={tab === 'achievements' ? 'page' : undefined}>
+          <TrophyNavIcon active={tab === 'achievements'} />
+          <span>Badge</span>
         </a>
         <a className={`bottom-nav-item ${tab === 'profile' ? 'is-active' : ''}`} href="#/profil" aria-current={tab === 'profile' ? 'page' : undefined}>
           <ProfileIcon active={tab === 'profile'} />
@@ -86,6 +92,15 @@ function ProfileIcon({ active }: { active: boolean }) {
     <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill={active ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <circle cx="12" cy="8" r="4" />
       <path d="M4 20a8 8 0 0 1 16 0" />
+    </svg>
+  );
+}
+
+function TrophyNavIcon({ active }: { active: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill={active ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z" />
+      <path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3" fill="none" />
     </svg>
   );
 }

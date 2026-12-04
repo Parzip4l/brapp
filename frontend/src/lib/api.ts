@@ -7,6 +7,9 @@ import type {
   HistoryDetail,
   HistoryPageResult,
   Member,
+  PassportStamp,
+  PassportSummary,
+  PassportTimelineItem,
   ProfileStats,
   RiderNotification,
   RiderShowcase,
@@ -135,5 +138,18 @@ export const api = {
     id: TourId,
     p: { name: string; destination_type: string; my_lat: number; my_lng: number; stop_id?: number },
   ) => request<{ ok: true; xp_gained: number; unlocked: AchievementItem[] }>('POST', `/tours/${id}/checkins`, p),
+  passport: () => request<PassportSummary>('GET', '/passport'),
+  passportStamps: (params?: { province?: string; island?: string; type?: string; year?: string; page?: number }) => {
+    const q = new URLSearchParams();
+    if (params?.province) q.set('province', params.province);
+    if (params?.island) q.set('island', params.island);
+    if (params?.type) q.set('type', params.type);
+    if (params?.year) q.set('year', params.year);
+    if (params?.page) q.set('page', String(params.page));
+    const qs = q.toString();
+    return request<{ stamps: PassportStamp[]; total: number; page: number; total_pages: number }>('GET', `/passport/stamps${qs ? `?${qs}` : ''}`);
+  },
+  passportTimeline: (page = 1, limit = 15) =>
+    request<{ timeline: PassportTimelineItem[]; total: number; page: number; total_pages: number }>('GET', `/passport/timeline?page=${page}&limit=${limit}`),
   ice: () => request<{ iceServers: RTCIceServer[] }>('GET', '/ice'),
 };

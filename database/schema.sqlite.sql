@@ -239,3 +239,39 @@ CREATE TABLE IF NOT EXISTS rider_visited_destinations (
   PRIMARY KEY (user_id, destination_uid)
 );
 CREATE INDEX IF NOT EXISTS idx_rvd_type ON rider_visited_destinations (user_id, destination_type);
+
+CREATE TABLE IF NOT EXISTS rider_visited_regions (
+  user_id               INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  region_id             TEXT NOT NULL,
+  region_name           TEXT NOT NULL,
+  province_id           TEXT NOT NULL,
+  province_name         TEXT NOT NULL,
+  island_code           TEXT NOT NULL,
+  first_visit_at        INTEGER NOT NULL,
+  last_visit_at         INTEGER NOT NULL,
+  visit_count           INTEGER NOT NULL DEFAULT 1,
+  source_tour_public_id TEXT NULL,
+  PRIMARY KEY (user_id, region_id)
+);
+CREATE INDEX IF NOT EXISTS idx_rvr_prov ON rider_visited_regions (user_id, province_id);
+CREATE INDEX IF NOT EXISTS idx_rvr_island ON rider_visited_regions (user_id, island_code);
+
+CREATE TABLE IF NOT EXISTS passport_stamps (
+  id                    INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id               INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  stamp_key             TEXT NOT NULL,
+  stamp_type            TEXT NOT NULL DEFAULT 'region',
+  label                 TEXT NOT NULL,
+  region_or_dest_id     TEXT NOT NULL,
+  province_name         TEXT NOT NULL DEFAULT '',
+  island_code           TEXT NOT NULL DEFAULT '',
+  destination_type      TEXT NOT NULL DEFAULT '',
+  lat                   REAL NULL,
+  lng                   REAL NULL,
+  first_visit_at        INTEGER NOT NULL,
+  last_visit_at         INTEGER NOT NULL,
+  visit_count           INTEGER NOT NULL DEFAULT 1,
+  source_tour_public_id TEXT NULL,
+  UNIQUE (user_id, stamp_key)
+);
+CREATE INDEX IF NOT EXISTS idx_stamp_user ON passport_stamps (user_id, last_visit_at);

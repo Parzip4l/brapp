@@ -281,29 +281,46 @@ function AchievementDashboard() {
 
         {tab === 'collection' && (
           <div className="ach-stack">
-            <div className="filter-bar">
-              <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)} aria-label="Filter status">
-                <option value="all">Semua status</option>
-                <option value="unlocked">Terbuka</option>
-                <option value="in_progress">Sedang berjalan</option>
-                <option value="locked">Terkunci</option>
-              </select>
-              <select value={catFilter} onChange={(e) => setCatFilter(e.target.value)} aria-label="Filter kategori">
-                <option value="">Semua kategori</option>
-                {summary.categories.map((c) => (
-                  <option key={c.code} value={c.code}>{c.name}</option>
+            <div className="ach-filters">
+              <div className="filter-chips" role="group" aria-label="Filter status badge">
+                {(
+                  [
+                    ['all', 'Semua'],
+                    ['unlocked', 'Terbuka'],
+                    ['in_progress', 'Berjalan'],
+                    ['locked', 'Terkunci'],
+                  ] as const
+                ).map(([val, label]) => (
+                  <button
+                    key={val}
+                    type="button"
+                    className={`filter-chip ${statusFilter === val ? 'is-active' : ''}`}
+                    onClick={() => setStatusFilter(val)}
+                    aria-pressed={statusFilter === val}
+                  >
+                    {label}
+                  </button>
                 ))}
-                <option value="special">Special</option>
-              </select>
-              <select value={tierFilter} onChange={(e) => setTierFilter(e.target.value)} aria-label="Filter tier">
-                <option value="">Semua tier</option>
-                <option value="bronze">Bronze</option>
-                <option value="silver">Silver</option>
-                <option value="gold">Gold</option>
-                <option value="platinum">Platinum</option>
-                <option value="legendary">Legendary</option>
-                <option value="special">Special</option>
-              </select>
+              </div>
+
+              <div className="filter-selects">
+                <select value={catFilter} onChange={(e) => setCatFilter(e.target.value)} aria-label="Filter kategori">
+                  <option value="">Semua kategori</option>
+                  {summary.categories.map((c) => (
+                    <option key={c.code} value={c.code}>{c.name}</option>
+                  ))}
+                  <option value="special">Special</option>
+                </select>
+                <select value={tierFilter} onChange={(e) => setTierFilter(e.target.value)} aria-label="Filter tier">
+                  <option value="">Semua tier</option>
+                  <option value="bronze">Bronze</option>
+                  <option value="silver">Silver</option>
+                  <option value="gold">Gold</option>
+                  <option value="platinum">Platinum</option>
+                  <option value="legendary">Legendary</option>
+                  <option value="special">Special</option>
+                </select>
+              </div>
             </div>
 
             {items.length === 0 ? (
@@ -313,10 +330,10 @@ function AchievementDashboard() {
                 {items.map((a) => (
                   <a
                     key={a.code}
-                    className={`badge-tile ${!a.unlocked ? 'is-locked-card' : ''} ${a.status === 'unavailable' ? 'is-unavail' : ''}`}
+                    className={`badge-tile is-surface ${!a.unlocked ? 'is-locked-card' : ''} ${a.status === 'unavailable' ? 'is-unavail' : ''}`}
                     href={`#/pencapaian/${a.code}`}
                   >
-                    <BadgeIcon symbol={a.symbol} tier={a.tier} color={a.color} size={56} locked={!a.unlocked} />
+                    <BadgeIcon symbol={a.symbol} tier={a.tier} color={a.color} size={52} locked={!a.unlocked} />
                     <strong>{a.name}</strong>
                     <span className="badge-tile-tier">{a.status === 'unavailable' ? 'Segera hadir' : a.rarity}</span>
                     {!a.unlocked && a.status === 'active' && (

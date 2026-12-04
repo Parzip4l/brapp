@@ -225,6 +225,17 @@ final class AchievementService
                     $xpGained += (int)$a['xp'];
                 }
 
+                // Evaluasi wilayah administratif (Territory Hunter, Island Hopper, Border Crosser) & stempel paspor.
+                if ($isQualifyingTour && class_exists('PassportService')) {
+                    $trackCoords = json_decode((string)($r['track'] ?? '[]'), true) ?: [];
+                    $tourStops = q('SELECT lat, lng FROM tour_stops WHERE tour_id = ? ORDER BY seq', [$tourId])->fetchAll();
+                    $regRes = PassportService::recordRegionsFromTour($uid, $tourId, $tourPublicId, $trackCoords, $tourStops, $tourEndedAt, $silent);
+                    $xpGained += (int)$regRes['xp_gained'];
+                    foreach ($regRes['unlocked'] as $ra) {
+                        $unlocked[] = $ra;
+                    }
+                }
+
                 $levelInfo = XpService::recalculate($uid);
                 $leveledUp = $levelInfo['level'] > $prevLevel;
                 $rankUp    = $levelInfo['rank_code'] !== $prevRank;
@@ -626,6 +637,9 @@ final class AchievementService
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
                 [$userId, $destinationUid, mb_substr($name, 0, 120), $destinationType, $lat, $lng, $now, $tourPublicId]
             );
+            if (class_exists('PassportService')) {
+                PassportService::recordDestinationStamp($userId, $destinationUid, $name, $destinationType, $lat, $lng, $now, $tourPublicId);
+            }
 
             $totalDest = (int)q('SELECT COUNT(*) FROM rider_visited_destinations WHERE user_id = ?', [$userId])->fetchColumn();
             q('UPDATE rider_statistics SET visited_destinations = ?, updated_at = ? WHERE user_id = ?', [$totalDest, $now, $userId]);

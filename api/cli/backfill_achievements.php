@@ -21,6 +21,8 @@ require __DIR__ . '/../lib/bootstrap.php';
 require __DIR__ . '/../lib/gamification/Catalog.php';
 require __DIR__ . '/../lib/gamification/XpService.php';
 require __DIR__ . '/../lib/gamification/Evaluator.php';
+require __DIR__ . '/../lib/gamification/RegionLookup.php';
+require __DIR__ . '/../lib/gamification/PassportService.php';
 require __DIR__ . '/../lib/gamification/AchievementService.php';
 
 $opts = getopt('', ['dry-run', 'user-id:', 'batch:', 'silent', 'notify']);

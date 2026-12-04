@@ -6,6 +6,8 @@ require __DIR__ . '/lib/bootstrap.php';
 require __DIR__ . '/lib/gamification/Catalog.php';
 require __DIR__ . '/lib/gamification/XpService.php';
 require __DIR__ . '/lib/gamification/Evaluator.php';
+require __DIR__ . '/lib/gamification/RegionLookup.php';
+require __DIR__ . '/lib/gamification/PassportService.php';
 require __DIR__ . '/lib/gamification/AchievementService.php';
 require __DIR__ . '/routes/auth.php';
 require __DIR__ . '/routes/profile.php';
@@ -18,6 +20,7 @@ require __DIR__ . '/routes/dues.php';
 require __DIR__ . '/routes/achievements.php';
 require __DIR__ . '/routes/checklist.php';
 require __DIR__ . '/routes/checkins.php';
+require __DIR__ . '/routes/passport.php';
 
 $method = $_SERVER['REQUEST_METHOD'];
 $uri    = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
@@ -68,6 +71,9 @@ $routes = [
     ['POST',  '#^/tours/{tour}/checklist$#',  'checklist_save'],
     ['GET',   '#^/tours/{tour}/checkins$#',   'checkins_list'],
     ['POST',  '#^/tours/{tour}/checkins$#',   'checkins_create'],
+    ['GET',   '#^/passport$#',                'passport_get'],
+    ['GET',   '#^/passport/stamps$#',         'passport_stamps'],
+    ['GET',   '#^/passport/timeline$#',       'passport_timeline'],
     ['GET',   '#^/invite/([A-Za-z0-9]{4,8})$#', 'invite_info'],
     ['GET',   '#^/ice$#',                    'live_ice'],
 ];

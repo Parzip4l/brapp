@@ -20,7 +20,10 @@
 - [x] Public Rider Showcase (`GET /api/riders/{id}/showcase`, `RiderShowcaseModal.tsx`) dengan proteksi privasi
 - [x] Automated tests (`tests/gamification_test.php`): seluruh skenario Phase 1 + Phase 2 lulus
 
-## Phase 3 — Digital Touring Passport (PENDING)
-- [ ] Dataset referensi wilayah administratif Indonesia (`regions_id.json`) & `RegionLookup.php`
-- [ ] `Territory Hunter`, `Island Hopper`, `Border Crosser`
-- [ ] `PassportService.php`, travel stamps, % eksplorasi Indonesia, exploration map & timeline (`PassportPage.tsx`)
+## Phase 3 — Digital Touring Passport (SELESAI)
+- [x] Migrasi `database/migrations/011_passport_regions.mysql.sql` (`rider_visited_regions`, `passport_stamps`)
+- [x] Dataset referensi wilayah Indonesia (`api/lib/gamification/data/regions_id.json`, 38 provinsi, 514 kab/kota, 7 kepulauan) & `RegionLookup.php`
+- [x] `PassportService.php` & endpoint `/api/passport`, `/api/passport/stamps`, `/api/passport/timeline`
+- [x] Evaluasi otomatis `Territory Hunter`, `Island Hopper`, `Border Crosser`, +50 XP kota baru, & stempel destinasi/wilayah
+- [x] Frontend `PassportPage.tsx` (`#/paspor`): Cover Paspor, % Eksplorasi Indonesia, Stempel berfilter + pagination, Peta Eksplorasi MapLibre, dan Timeline perjalanan
+- [x] Automated tests (`tests/gamification_test.php`): 44/44 test (Phase 1 + Phase 2 + Phase 3) lulus
