@@ -3,6 +3,7 @@ import { useApp } from '../App';
 import { BadgeIcon, formatMetricValue } from '../components/BadgeIcon';
 import { Header } from '../components/Header';
 import { ShareAchievementCard } from '../components/ShareAchievementCard';
+import { ShareIcon } from '../components/ShareStoryModal';
 import { api } from '../lib/api';
 import { formatDay } from '../lib/routing';
 import type { AchievementCategorySummary, AchievementItem, AchievementSummary, XpTransaction } from '../lib/types';
@@ -34,6 +35,7 @@ function AchievementDashboard() {
   const [editingFeatured, setEditingFeatured] = useState(false);
   const [draftFeatured, setDraftFeatured] = useState<string[]>([]);
   const [savingFeatured, setSavingFeatured] = useState(false);
+  const [shareItem, setShareItem] = useState<AchievementItem | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -264,14 +266,25 @@ function AchievementDashboard() {
                 </div>
                 <div className="recent-list">
                   {summary.recent_unlocked.map((a) => (
-                    <a key={a.code} className="recent-row" href={`#/pencapaian/${a.code}`}>
-                      <BadgeIcon symbol={a.symbol} tier={a.tier} color={a.color} size={40} />
-                      <div>
-                        <strong>{a.name}</strong>
-                        <span>{a.rarity} · +{numFmt.format(a.xp)} XP</span>
-                      </div>
-                      <span className="recent-date">{a.unlocked_at ? formatDay(a.unlocked_at) : ''}</span>
-                    </a>
+                    <div key={a.code} className="recent-row-wrap">
+                      <a className="recent-row" href={`#/pencapaian/${a.code}`}>
+                        <BadgeIcon symbol={a.symbol} tier={a.tier} color={a.color} size={40} />
+                        <div>
+                          <strong>{a.name}</strong>
+                          <span>{a.rarity} · +{numFmt.format(a.xp)} XP</span>
+                        </div>
+                        <span className="recent-date">{a.unlocked_at ? formatDay(a.unlocked_at) : ''}</span>
+                      </a>
+                      <button
+                        type="button"
+                        className="tour-share-btn"
+                        onClick={() => setShareItem(a)}
+                        aria-label={`Bagikan Story badge ${a.name}`}
+                        title="Bagikan Story (WA / IG)"
+                      >
+                        <ShareIcon size={16} />
+                      </button>
+                    </div>
                   ))}
                 </div>
               </section>
@@ -328,20 +341,32 @@ function AchievementDashboard() {
             ) : (
               <div className="badge-grid">
                 {items.map((a) => (
-                  <a
-                    key={a.code}
-                    className={`badge-tile is-surface ${!a.unlocked ? 'is-locked-card' : ''} ${a.status === 'unavailable' ? 'is-unavail' : ''}`}
-                    href={`#/pencapaian/${a.code}`}
-                  >
-                    <BadgeIcon symbol={a.symbol} tier={a.tier} color={a.color} size={52} locked={!a.unlocked} />
-                    <strong>{a.name}</strong>
-                    <span className="badge-tile-tier">{a.status === 'unavailable' ? 'Segera hadir' : a.rarity}</span>
-                    {!a.unlocked && a.status === 'active' && (
-                      <div className="ach-bar is-mini">
-                        <span style={{ width: `${a.progress_pct}%`, background: a.color }} />
-                      </div>
+                  <div key={a.code} className="badge-tile-wrap">
+                    <a
+                      className={`badge-tile is-surface ${!a.unlocked ? 'is-locked-card' : ''} ${a.status === 'unavailable' ? 'is-unavail' : ''}`}
+                      href={`#/pencapaian/${a.code}`}
+                    >
+                      <BadgeIcon symbol={a.symbol} tier={a.tier} color={a.color} size={52} locked={!a.unlocked} />
+                      <strong>{a.name}</strong>
+                      <span className="badge-tile-tier">{a.status === 'unavailable' ? 'Segera hadir' : a.rarity}</span>
+                      {!a.unlocked && a.status === 'active' && (
+                        <div className="ach-bar is-mini">
+                          <span style={{ width: `${a.progress_pct}%`, background: a.color }} />
+                        </div>
+                      )}
+                    </a>
+                    {a.unlocked && (
+                      <button
+                        type="button"
+                        className="badge-share-fab"
+                        onClick={() => setShareItem(a)}
+                        aria-label={`Bagikan Story badge ${a.name}`}
+                        title="Bagikan Story (WA / IG)"
+                      >
+                        <ShareIcon size={14} />
+                      </button>
                     )}
-                  </a>
+                  </div>
                 ))}
               </div>
             )}
@@ -384,6 +409,14 @@ function AchievementDashboard() {
               )}
             </section>
           </div>
+        )}
+        {shareItem && (
+          <ShareAchievementCard
+            achievement={shareItem}
+            rankLabel={`Lv. ${lv.level} ${lv.rank_name}`}
+            unlockedRatio={`${summary.unlocked_count}/${summary.total_count} Badge Terbuka`}
+            onClose={() => setShareItem(null)}
+          />
         )}
       </main>
     </div>
@@ -512,8 +545,9 @@ function AchievementDetailView({ code }: { code: string }) {
           </dl>
 
           {a.unlocked && (
-            <button type="button" className="btn btn-primary btn-block" onClick={() => setShareOpen(true)}>
-              Bagikan kartu achievement
+            <button type="button" className="btn btn-primary btn-block share-trigger" onClick={() => setShareOpen(true)}>
+              <ShareIcon size={17} />
+              Bagikan ke Story (WA / IG)
             </button>
           )}
           {related_tour && (

@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { navigate, useApp } from '../App';
 import { api } from '../lib/api';
-import type { AchievementTier, RiderNotification } from '../lib/types';
+import type { AchievementItem, AchievementTier, RiderNotification } from '../lib/types';
 import { BadgeIcon } from './BadgeIcon';
+import { ShareAchievementCard } from './ShareAchievementCard';
+import { ShareIcon } from './ShareStoryModal';
 
 interface UnlockedPayload {
   code: string;
@@ -19,8 +21,10 @@ interface UnlockedPayload {
  * Tidak pernah ditampilkan ketika rider sedang aktif berkendara (suppress = true).
  */
 export function AchievementUnlockModal({ suppress }: { suppress: boolean }) {
-  const { user } = useApp();
+  const { user, toast } = useApp();
   const [notif, setNotif] = useState<RiderNotification | null>(null);
+  const [shareAch, setShareAch] = useState<AchievementItem | null>(null);
+  const [loadingShare, setLoadingShare] = useState(false);
 
   useEffect(() => {
     if (suppress || !user) return;
@@ -37,6 +41,10 @@ export function AchievementUnlockModal({ suppress }: { suppress: boolean }) {
       stop = true;
     };
   }, [suppress, user]);
+
+  if (shareAch) {
+    return <ShareAchievementCard achievement={shareAch} onClose={() => setShareAch(null)} />;
+  }
 
   if (suppress || !notif) return null;
 
@@ -56,6 +64,22 @@ export function AchievementUnlockModal({ suppress }: { suppress: boolean }) {
     if (openLink) navigate(openLink.replace(/^#/, ''));
   }
 
+  async function openShareStory() {
+    if (!firstBadge || loadingShare) return;
+    setLoadingShare(true);
+    try {
+      const res = await api.achievementDetail(firstBadge.code);
+      const id = notif!.id;
+      setNotif(null);
+      api.markNotificationsRead([id]).catch(() => {});
+      setShareAch(res.achievement);
+    } catch (e) {
+      toast((e as Error).message || 'Gagal membuka kartu Story');
+    } finally {
+      setLoadingShare(false);
+    }
+  }
+
   return (
     <div className="dialog-overlay" role="dialog" aria-modal="true" aria-label="Pencapaian baru terbuka">
       <div className="unlock-modal">
@@ -72,17 +96,30 @@ export function AchievementUnlockModal({ suppress }: { suppress: boolean }) {
             Level {payload.level} · {payload.rank_name}
           </span>
         )}
-        <div className="unlock-actions">
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => close(firstBadge ? `/pencapaian/${firstBadge.code}` : '/pencapaian')}
-          >
-            Lihat detail
-          </button>
-          <button type="button" className="btn btn-secondary" onClick={() => close()}>
-            Lanjut
-          </button>
+        <div className="unlock-actions is-stacked">
+          {firstBadge && (
+            <button
+              type="button"
+              className="btn btn-primary btn-block share-trigger"
+              disabled={loadingShare}
+              onClick={openShareStory}
+            >
+              <ShareIcon size={17} />
+              {loadingShare ? 'Menyiapkan Story…' : 'Bagikan Story (WA / IG)'}
+            </button>
+          )}
+          <div className="unlock-actions">
+            <button
+              type="button"
+              className={`btn ${firstBadge ? 'btn-secondary' : 'btn-primary'}`}
+              onClick={() => close(firstBadge ? `/pencapaian/${firstBadge.code}` : '/pencapaian')}
+            >
+              Lihat detail
+            </button>
+            <button type="button" className="btn btn-secondary" onClick={() => close()}>
+              Lanjut
+            </button>
+          </div>
         </div>
       </div>
     </div>

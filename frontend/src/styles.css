@@ -1754,11 +1754,73 @@ img { display: block; }
   box-shadow: 0 20px 50px var(--shadow);
 }
 .share-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.share-modal-head strong { font: 700 18px/1.2 var(--font-sign); }
-.share-canvas-wrap { display: grid; place-items: center; background: var(--bg); border-radius: var(--r); padding: 10px; }
-.share-canvas { width: 100%; max-width: 320px; height: auto; border-radius: var(--r-sm); }
-.share-canvas.is-tall { max-width: 210px; }
+.share-modal-head strong { display: block; font: 700 19px/1.2 var(--font-sign); }
+.share-modal-sub { display: block; font-size: 13px; color: var(--muted); }
+.share-controls { display: grid; gap: 8px; }
+.share-canvas-wrap {
+  display: grid; place-items: center; background: var(--bg);
+  border: 1px solid var(--line); border-radius: var(--r); padding: 12px;
+}
+.share-canvas-wrap.is-checker {
+  background-color: #20252b;
+  background-image:
+    linear-gradient(45deg, rgba(255,255,255,.12) 25%, transparent 25%, transparent 75%, rgba(255,255,255,.12) 75%),
+    linear-gradient(45deg, rgba(255,255,255,.12) 25%, transparent 25%, transparent 75%, rgba(255,255,255,.12) 75%);
+  background-size: 20px 20px;
+  background-position: 0 0, 10px 10px;
+}
+.share-canvas { width: 100%; max-width: 320px; height: auto; border-radius: var(--r-sm); transition: opacity .18s; }
+.share-canvas.is-tall { max-width: 218px; }
+.share-canvas.is-loading { opacity: .55; }
+.share-hint {
+  margin: 0; font-size: 13px; color: var(--muted); text-align: center;
+  padding: 8px 10px; border-radius: var(--r-sm); background: var(--surface-2);
+}
+.share-actions-stack { display: grid; gap: 8px; }
 .share-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.share-trigger { gap: 8px; }
+.share-btn-wa {
+  background: var(--go); color: #fff; border: 1.5px solid transparent; gap: 7px;
+}
+.share-btn-wa:hover:not(:disabled) { filter: brightness(1.06); }
+
+/* Tombol share di card touring, riwayat, & achievement */
+.history-head-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.tour-row-wrap { display: flex; align-items: center; gap: 6px; padding-right: 12px; }
+.tour-row-wrap > .tour-row { flex: 1 1 auto; min-width: 0; padding-right: 8px; }
+.tour-share-btn {
+  flex: none; width: 40px; height: 40px; display: grid; place-items: center;
+  border-radius: var(--r); border: 1px solid var(--line); background: var(--surface-2);
+  color: var(--ink); cursor: pointer; transition: border-color .15s, background-color .15s;
+}
+.tour-share-btn:hover:not(:disabled) { border-color: var(--ink); background: var(--marking-soft); color: var(--accent-ink); }
+.tour-share-btn:disabled { opacity: .5; cursor: wait; }
+
+.active-tour-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 2px; }
+.card-share-pill {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 5px 10px; border-radius: 99px; cursor: pointer;
+  background: var(--surface-2); color: var(--ink); border: 1px solid var(--line);
+  font: 700 12px/1 var(--font-sign); letter-spacing: .02em;
+}
+.card-share-pill:hover:not(:disabled) { border-color: var(--ink); background: var(--marking-soft); color: var(--accent-ink); }
+.card-share-pill:disabled { opacity: .5; cursor: wait; }
+
+.recent-row-wrap { display: flex; align-items: stretch; gap: 8px; }
+.recent-row-wrap > .recent-row { flex: 1 1 auto; min-width: 0; }
+
+.badge-tile-wrap { position: relative; min-width: 0; display: grid; }
+.badge-tile-wrap > .badge-tile { width: 100%; }
+.badge-share-fab {
+  position: absolute; top: 8px; right: 8px; z-index: 2;
+  width: 30px; height: 30px; border-radius: 99px;
+  display: grid; place-items: center; cursor: pointer;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--line);
+  box-shadow: 0 2px 6px var(--shadow);
+}
+.badge-share-fab:hover { border-color: var(--ink); background: var(--marking); color: var(--accent-ink); }
+
+.unlock-actions.is-stacked { display: grid; gap: 8px; width: 100%; }
 
 .unlock-modal { text-align: center; justify-items: center; padding: 26px 20px; animation: unlock-pop .32s cubic-bezier(.2, .9, .3, 1.1) both; }
 @keyframes unlock-pop { from { opacity: 0; transform: scale(.9) translateY(14px); } to { opacity: 1; transform: none; } }

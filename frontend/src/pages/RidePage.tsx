@@ -9,9 +9,11 @@ import { fetchApproachRoute, formatClock, formatDay, formatDuration, formatKm, k
 import { setThemeLocation, setThemePref, useTheme, type ThemePref } from '../lib/theme';
 import { InviteQr } from '../components/InviteQr';
 import { RiderShowcaseModal } from '../components/RiderShowcaseModal';
+import { ShareIcon, ShareStoryModal } from '../components/ShareStoryModal';
 import { formatRp, TourDues } from '../components/TourDues';
 import { GpsAutoNotice, SafetyChecklistBox } from '../components/TourExtras';
 import { inviteLink } from '../lib/invite';
+import { buildTourShareFromLobby } from '../lib/storyCard';
 import { AlertModal, AlertStrip, MySosBanner, SosButton, SosSheet, type AlertView } from '../components/Sos';
 import { playAlarm, smsLink } from '../lib/sos';
 import {
@@ -118,6 +120,11 @@ function Lobby({
   const [showQr, setShowQr] = useState(false);
   const [tab, setTab] = useState<'info' | 'members' | 'dues'>('info');
   const [showcaseId, setShowcaseId] = useState<number | null>(null);
+  const [storyOpen, setStoryOpen] = useState(false);
+  const storyPayload = useMemo(
+    () => (storyOpen ? buildTourShareFromLobby(tour, route, members.length, user) : null),
+    [storyOpen, tour, route, members.length, user],
+  );
 
   const onlineCount = members.filter((m) => m.online).length;
   const myUnpaidDues = dues.filter((d) => (d.payments.find((p) => p.user_id === user.id)?.status ?? 'unpaid') === 'unpaid');
@@ -168,10 +175,14 @@ function Lobby({
               <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowQr(true)}>
                 <QrIcon /> QR
               </button>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setStoryOpen(true)}>
+                <ShareIcon size={15} /> Story
+              </button>
               <button type="button" className="btn btn-secondary btn-sm" onClick={share}>Bagikan</button>
             </div>
           </div>
           {showQr && <InviteQr tour={tour} onClose={() => setShowQr(false)} />}
+          {storyOpen && storyPayload && <ShareStoryModal payload={storyPayload} onClose={() => setStoryOpen(false)} />}
         </header>
 
         <nav className="lobby-tabs" role="tablist" aria-label="Bagian detail tour">

@@ -1,23 +1,33 @@
 import maplibregl from 'maplibre-gl';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useApp } from '../App';
 import { Bike, Plate } from '../components/Bike';
 import { Header } from '../components/Header';
+import { ShareIcon, ShareStoryModal } from '../components/ShareStoryModal';
 import { api } from '../lib/api';
 import { safeColor } from '../lib/bikes';
 import { mapStyle } from '../lib/mapRoute';
 import { formatClock, formatDay, formatDuration, formatKm, kindLabel } from '../lib/routing';
 import { reasonLabel } from '../lib/sos';
+import { buildTourShareFromHistory } from '../lib/storyCard';
 import { useTheme } from '../lib/theme';
 import type { HistoryDetail, RiderResult } from '../lib/types';
 
 export function HistoryPage({ tourId }: { tourId: string }) {
+  const { user } = useApp();
   const [data, setData] = useState<HistoryDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [focus, setFocus] = useState<number | null>(null);
+  const [shareOpen, setShareOpen] = useState(false);
 
   useEffect(() => {
     api.historyDetail(tourId).then(setData).catch((e) => setError(e.message));
   }, [tourId]);
+
+  const sharePayload = useMemo(
+    () => (data ? buildTourShareFromHistory(data, user) : null),
+    [data, user],
+  );
 
   if (error) {
     return (
@@ -43,12 +53,21 @@ export function HistoryPage({ tourId }: { tourId: string }) {
       <main className="history">
         <a className="back-link" href="#/riwayat">Riwayat touring</a>
         <header className="history-head">
-          <h1 className="page-title">{tour.name}</h1>
+          <div className="history-head-row">
+            <h1 className="page-title">{tour.name}</h1>
+            <button type="button" className="btn btn-primary btn-sm share-trigger" onClick={() => setShareOpen(true)}>
+              <ShareIcon size={16} />
+              Bagikan Story
+            </button>
+          </div>
           <p className="muted">
             {formatDay(start)}, {formatClock(start)} sampai {formatDay(end) === formatDay(start) ? '' : `${formatDay(end)}, `}
             {formatClock(end)}
           </p>
         </header>
+        {shareOpen && sharePayload && (
+          <ShareStoryModal payload={sharePayload} onClose={() => setShareOpen(false)} />
+        )}
 
         <dl className="history-facts">
           <div><dt>Jarak</dt><dd>{longest ? formatKm(longest) : '–'}</dd></div>

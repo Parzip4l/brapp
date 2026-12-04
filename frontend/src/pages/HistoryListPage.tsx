@@ -1,16 +1,35 @@
 import { useEffect, useState } from 'react';
+import { useApp } from '../App';
 import { Header } from '../components/Header';
+import { ShareIcon, ShareStoryModal } from '../components/ShareStoryModal';
 import { api } from '../lib/api';
 import { formatClock, formatDay, formatDuration, formatKm } from '../lib/routing';
+import { buildTourShareFromHistory, type SharePayload } from '../lib/storyCard';
 import type { HistoryPageResult } from '../lib/types';
 
 const PER_PAGE = 10;
 
 export function HistoryListPage() {
+  const { user, toast } = useApp();
   const [page, setPage] = useState(1);
   const [data, setData] = useState<HistoryPageResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [sharePayload, setSharePayload] = useState<SharePayload | null>(null);
+  const [sharingId, setSharingId] = useState<string | null>(null);
+
+  async function openShare(tourId: string) {
+    if (sharingId) return;
+    setSharingId(tourId);
+    try {
+      const detail = await api.historyDetail(tourId);
+      setSharePayload(buildTourShareFromHistory(detail, user));
+    } catch (e) {
+      toast((e as Error).message || 'Gagal menyiapkan kartu Story');
+    } finally {
+      setSharingId(null);
+    }
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -76,7 +95,7 @@ export function HistoryListPage() {
           <section className={`tour-list ${loading ? 'is-loading' : ''}`} aria-label="Daftar riwayat touring">
             <ul>
               {data.tours.map((h) => (
-                <li key={h.id}>
+                <li key={h.id} className="tour-row-wrap">
                   <a className="tour-row" href={`#/riwayat/${h.id}`}>
                     <span className="tour-row-main">
                       <span className="tour-row-name">{h.name}</span>
@@ -88,10 +107,24 @@ export function HistoryListPage() {
                     </span>
                     <span className="history-riders">{h.riders} rider</span>
                   </a>
+                  <button
+                    type="button"
+                    className="tour-share-btn"
+                    onClick={() => openShare(h.id)}
+                    disabled={sharingId === h.id}
+                    aria-label={`Bagikan Story ${h.name}`}
+                    title="Bagikan Story (WA / IG)"
+                  >
+                    <ShareIcon size={17} />
+                  </button>
                 </li>
               ))}
             </ul>
           </section>
+        )}
+
+        {sharePayload && (
+          <ShareStoryModal payload={sharePayload} onClose={() => setSharePayload(null)} />
         )}
 
         {totalPages > 1 && (

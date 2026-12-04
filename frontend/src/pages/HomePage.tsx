@@ -2,16 +2,44 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { navigate, useApp } from '../App';
 import { Header } from '../components/Header';
 import { InstallPrompt } from '../components/InstallPrompt';
+import { ShareIcon, ShareStoryModal } from '../components/ShareStoryModal';
 import { api } from '../lib/api';
 import { formatClock, formatDay, formatDuration, formatKm } from '../lib/routing';
+import { buildTourShareFromHistory, buildTourShareFromLobby, type SharePayload } from '../lib/storyCard';
 import type { HistoryItem, Tour } from '../lib/types';
 
 export function HomePage() {
-  const { user } = useApp();
+  const { user, toast } = useApp();
   const [tours, setTours] = useState<Tour[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [historyTotal, setHistoryTotal] = useState(0);
+  const [sharePayload, setSharePayload] = useState<SharePayload | null>(null);
+  const [sharingId, setSharingId] = useState<string | null>(null);
+
+  async function shareActiveTour(t: Tour) {
+    if (sharingId) return;
+    setSharingId(t.id);
+    try {
+      const route = await api.route(t.id).catch(() => null);
+      setSharePayload(buildTourShareFromLobby(t, route, t.member_count, user));
+    } finally {
+      setSharingId(null);
+    }
+  }
+
+  async function shareHistoryTour(id: string) {
+    if (sharingId) return;
+    setSharingId(id);
+    try {
+      const detail = await api.historyDetail(id);
+      setSharePayload(buildTourShareFromHistory(detail, user));
+    } catch (e) {
+      toast((e as Error).message || 'Gagal menyiapkan kartu Story');
+    } finally {
+      setSharingId(null);
+    }
+  }
 
   useEffect(() => {
     api
@@ -91,7 +119,23 @@ export function HomePage() {
                           )}
                         </span>
                       </div>
-                      <span className="active-tour-cta" aria-hidden="true">Buka touring ›</span>
+                      <div className="active-tour-foot">
+                        <span className="active-tour-cta" aria-hidden="true">Buka touring ›</span>
+                        <button
+                          type="button"
+                          className="card-share-pill"
+                          disabled={sharingId === t.id}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            shareActiveTour(t);
+                          }}
+                          aria-label={`Bagikan Story ${t.name}`}
+                        >
+                          <ShareIcon size={14} />
+                          Story
+                        </button>
+                      </div>
                     </a>
                   </li>
                 ))}
@@ -126,7 +170,7 @@ export function HomePage() {
                   </div>
                   <ul>
                     {history.map((h) => (
-                      <li key={h.id}>
+                      <li key={h.id} className="tour-row-wrap">
                         <a className="tour-row" href={`#/riwayat/${h.id}`}>
                           <span className="tour-row-main">
                             <span className="tour-row-name">{h.name}</span>
@@ -138,6 +182,16 @@ export function HomePage() {
                           </span>
                           <span className="history-riders">{h.riders} rider</span>
                         </a>
+                        <button
+                          type="button"
+                          className="tour-share-btn"
+                          onClick={() => shareHistoryTour(h.id)}
+                          disabled={sharingId === h.id}
+                          aria-label={`Bagikan Story ${h.name}`}
+                          title="Bagikan Story (WA / IG)"
+                        >
+                          <ShareIcon size={17} />
+                        </button>
                       </li>
                     ))}
                   </ul>
@@ -146,6 +200,9 @@ export function HomePage() {
             </section>
           )}
         </div>
+        {sharePayload && (
+          <ShareStoryModal payload={sharePayload} onClose={() => setSharePayload(null)} />
+        )}
       </main>
     </div>
   );
