@@ -199,10 +199,10 @@ CREATE INDEX IF NOT EXISTS idx_pde_user ON processed_domain_events (user_id, pro
 
 CREATE TABLE IF NOT EXISTS rider_active_months (
   user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  year_month    TEXT NOT NULL,
+  ym            TEXT NOT NULL,
   first_tour_id INTEGER NULL,
   created_at    INTEGER NOT NULL,
-  PRIMARY KEY (user_id, year_month)
+  PRIMARY KEY (user_id, ym)
 );
 
 CREATE TABLE IF NOT EXISTS rider_notifications (

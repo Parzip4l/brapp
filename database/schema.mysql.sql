@@ -227,10 +227,10 @@ CREATE TABLE processed_domain_events (
 
 CREATE TABLE rider_active_months (
   user_id       INT UNSIGNED NOT NULL,
-  year_month    CHAR(7)      NOT NULL,
+  ym            CHAR(7)      NOT NULL,
   first_tour_id INT UNSIGNED NULL,
   created_at    INT UNSIGNED NOT NULL,
-  PRIMARY KEY (user_id, year_month),
+  PRIMARY KEY (user_id, ym),
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 

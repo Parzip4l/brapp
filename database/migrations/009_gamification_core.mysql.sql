@@ -1,8 +1,20 @@
 -- Migrasi 009: Core Rider Achievement & Gamification System (Phase 1).
--- Non-destructive migration. Jalankan lewat phpMyAdmin secara berurutan.
+-- Non-destructive & idempoten (aman dijalankan ulang di MySQL/MariaDB lewat phpMyAdmin).
 
-ALTER TABLE tour_results
-  ADD COLUMN verification_status VARCHAR(16) NOT NULL DEFAULT 'verified';
+SET @has_col := (
+  SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE()
+    AND TABLE_NAME = 'tour_results'
+    AND COLUMN_NAME = 'verification_status'
+);
+SET @sql := IF(
+  @has_col = 0,
+  'ALTER TABLE tour_results ADD COLUMN verification_status VARCHAR(16) NOT NULL DEFAULT ''verified''',
+  'SELECT 1'
+);
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
 
 CREATE TABLE IF NOT EXISTS rider_statistics (
   user_id               INT UNSIGNED NOT NULL PRIMARY KEY,
@@ -71,10 +83,10 @@ CREATE TABLE IF NOT EXISTS processed_domain_events (
 
 CREATE TABLE IF NOT EXISTS rider_active_months (
   user_id       INT UNSIGNED NOT NULL,
-  year_month    CHAR(7)      NOT NULL,
+  ym            CHAR(7)      NOT NULL,
   first_tour_id INT UNSIGNED NULL,
   created_at    INT UNSIGNED NOT NULL,
-  PRIMARY KEY (user_id, year_month),
+  PRIMARY KEY (user_id, ym),
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 

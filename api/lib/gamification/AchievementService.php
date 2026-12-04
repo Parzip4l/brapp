@@ -130,10 +130,10 @@ final class AchievementService
                 $ts = $r['first_at'] !== null ? (int)$r['first_at'] : $tourEndedAt;
                 $ym = (new DateTimeImmutable('@' . $ts))->setTimezone($tz)->format('Y-m');
                 if ($isQualifyingTour) {
-                    $hasMonth = q('SELECT 1 FROM rider_active_months WHERE user_id = ? AND year_month = ?', [$uid, $ym])->fetchColumn();
+                    $hasMonth = q('SELECT 1 FROM rider_active_months WHERE user_id = ? AND ym = ?', [$uid, $ym])->fetchColumn();
                     if ($hasMonth === false) {
                         q(
-                            'INSERT INTO rider_active_months (user_id, year_month, first_tour_id, created_at) VALUES (?, ?, ?, ?)',
+                            'INSERT INTO rider_active_months (user_id, ym, first_tour_id, created_at) VALUES (?, ?, ?, ?)',
                             [$uid, $ym, $tourId, time()]
                         );
                     }
