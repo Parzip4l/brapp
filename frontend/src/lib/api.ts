@@ -36,10 +36,8 @@ export const api = {
     request<{ user: User }>('POST', '/auth/register', { name, email, password }),
   login: (email: string, password: string) => request<{ user: User }>('POST', '/auth/login', { email, password }),
   logout: () => request<{ ok: true }>('POST', '/auth/logout', {}),
-  forgotPassword: (email: string) =>
-    request<{ ok: true; message: string; dev_code?: string }>('POST', '/auth/forgot', { email }),
-  resetPassword: (email: string, code: string, password: string) =>
-    request<{ user: User }>('POST', '/auth/reset', { email, code, password }),
+  resetPassword: (email: string, password: string) =>
+    request<{ user: User }>('POST', '/auth/reset', { email, password }),
 
   me: () => request<{ user: User }>('GET', '/me'),
   myStats: () => request<{ stats: ProfileStats }>('GET', '/me/stats'),

@@ -3,16 +3,7 @@ import { api } from '../lib/api';
 import { bikeSvg } from '../lib/bikes';
 import type { User } from '../lib/types';
 
-type Mode = 'login' | 'register' | 'forgot' | 'reset';
-
-function parseResetHash(): { email: string; code: string } | null {
-  const h = location.hash.replace(/^#/, '');
-  if (!h.startsWith('/reset')) return null;
-  const q = new URLSearchParams(h.split('?')[1] ?? '');
-  const email = q.get('email') ?? '';
-  const code = (q.get('code') ?? '').replace(/\D/g, '').slice(0, 6);
-  return { email, code };
-}
+type Mode = 'login' | 'register' | 'reset';
 
 const CONVOY = [
   { type: 'touring', color: '#1F6FEB' },
@@ -21,9 +12,8 @@ const CONVOY = [
 ] as const;
 
 export function AuthPage({ onSignedIn, invite }: { onSignedIn(u: User): void; invite?: string }) {
-  const initialReset = parseResetHash();
   // Dari QR undangan, kebanyakan orang belum punya akun: buka tab Daftar lebih dulu.
-  const [mode, setMode] = useState<Mode>(initialReset ? 'reset' : invite ? 'register' : 'login');
+  const [mode, setMode] = useState<Mode>(location.hash.startsWith('#/reset') ? 'reset' : invite ? 'register' : 'login');
   const [invitation, setInvitation] = useState<{ name: string; problem: string | null } | null>(null);
 
   useEffect(() => {
@@ -39,10 +29,9 @@ export function AuthPage({ onSignedIn, invite }: { onSignedIn(u: User): void; in
       .catch((e) => setInvitation({ name: '', problem: e.message }));
   }, [invite]);
   const [name, setName] = useState('');
-  const [email, setEmail] = useState(initialReset?.email ?? '');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [resetCode, setResetCode] = useState(initialReset?.code ?? '');
-  const [info, setInfo] = useState<string | null>(null);
+  const [confirmPass, setConfirmPass] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -50,18 +39,14 @@ export function AuthPage({ onSignedIn, invite }: { onSignedIn(u: User): void; in
   async function submit(e: FormEvent) {
     e.preventDefault();
     setError(null);
+    if (mode === 'reset' && password !== confirmPass) {
+      setError('Konfirmasi password tidak cocok.');
+      return;
+    }
     setBusy(true);
     try {
-      if (mode === 'forgot') {
-        const r = await api.forgotPassword(email);
-        setInfo(r.dev_code ? `${r.message} (Mode lokal — kode: ${r.dev_code})` : r.message);
-        if (r.dev_code) setResetCode(r.dev_code);
-        setPassword('');
-        setMode('reset');
-        return;
-      }
       if (mode === 'reset') {
-        const r = await api.resetPassword(email, resetCode, password);
+        const r = await api.resetPassword(email, password);
         if (location.hash.startsWith('#/reset')) location.hash = '/';
         onSignedIn(r.user);
         return;
@@ -110,31 +95,23 @@ export function AuthPage({ onSignedIn, invite }: { onSignedIn(u: User): void; in
               ? 'Touring bareng, tetap terhubung.'
               : mode === 'register'
                 ? 'Gabung ke rombongan.'
-                : mode === 'forgot'
-                  ? 'Lupa password?'
-                  : 'Buat password baru.'}
+                : 'Reset password.'}
           </h1>
           <p className="auth-lead">
-            {mode === 'forgot'
-              ? 'Masukkan email akunmu. Kami akan kirim kode 6 digit untuk mengatur ulang password.'
-              : mode === 'reset'
-                ? 'Masukkan kode 6 digit yang dikirim ke emailmu beserta password baru.'
-                : 'Ngobrol lewat intercom, lihat posisi semua anggota di peta, dan ikuti rute yang sama sampai tujuan.'}
+            {mode === 'reset'
+              ? 'Masukkan email yang terdaftar beserta password barumu.'
+              : 'Ngobrol lewat intercom, lihat posisi semua anggota di peta, dan ikuti rute yang sama sampai tujuan.'}
           </p>
 
           {(mode === 'login' || mode === 'register') && (
             <div className="segmented" role="tablist">
-              <button role="tab" aria-selected={mode === 'login'} onClick={() => { setMode('login'); setError(null); setInfo(null); }}>
+              <button role="tab" aria-selected={mode === 'login'} onClick={() => { setMode('login'); setError(null); }}>
                 Masuk
               </button>
-              <button role="tab" aria-selected={mode === 'register'} onClick={() => { setMode('register'); setError(null); setInfo(null); }}>
+              <button role="tab" aria-selected={mode === 'register'} onClick={() => { setMode('register'); setError(null); }}>
                 Daftar
               </button>
             </div>
-          )}
-
-          {info && (mode === 'forgot' || mode === 'reset') && (
-            <p className="notice" role="status">{info}</p>
           )}
 
           <form className="stack" onSubmit={submit}>
@@ -148,48 +125,46 @@ export function AuthPage({ onSignedIn, invite }: { onSignedIn(u: User): void; in
               <span>Email</span>
               <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required />
             </label>
-            {mode === 'reset' && (
-              <label className="field">
-                <span>Kode reset (6 digit)</span>
+            <label className="field">
+              <span>{mode === 'reset' ? 'Password baru' : 'Password'}</span>
+              <span className="password-wrap">
                 <input
-                  className="code-input"
-                  value={resetCode}
-                  onChange={(e) => setResetCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                  placeholder="123456"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  minLength={6}
-                  maxLength={6}
+                  type={showPassword ? 'text' : 'password'}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                  minLength={mode === 'login' ? undefined : 8}
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
                   required
                 />
-              </label>
-            )}
-            {mode !== 'forgot' && (
+                <button
+                  type="button"
+                  className="password-toggle"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
+                  aria-pressed={showPassword}
+                >
+                  <EyeIcon open={!showPassword} />
+                </button>
+              </span>
+              {(mode === 'register' || mode === 'reset') && <small>Minimal 8 karakter.</small>}
+            </label>
+            {mode === 'reset' && (
               <label className="field">
-                <span>{mode === 'reset' ? 'Password baru' : 'Password'}</span>
-                <span className="password-wrap">
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                    minLength={mode === 'login' ? undefined : 8}
-                    autoCapitalize="none"
-                    autoCorrect="off"
-                    spellCheck={false}
-                    required
-                  />
-                  <button
-                    type="button"
-                    className="password-toggle"
-                    onClick={() => setShowPassword((v) => !v)}
-                    aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
-                    aria-pressed={showPassword}
-                  >
-                    <EyeIcon open={!showPassword} />
-                  </button>
-                </span>
-                {(mode === 'register' || mode === 'reset') && <small>Minimal 8 karakter.</small>}
+                <span>Ulangi password baru</span>
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  value={confirmPass}
+                  onChange={(e) => setConfirmPass(e.target.value)}
+                  autoComplete="new-password"
+                  minLength={8}
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  required
+                />
               </label>
             )}
             {mode === 'login' && (
@@ -197,7 +172,7 @@ export function AuthPage({ onSignedIn, invite }: { onSignedIn(u: User): void; in
                 <button
                   type="button"
                   className="link-btn"
-                  onClick={() => { setMode('forgot'); setError(null); setInfo(null); }}
+                  onClick={() => { setMode('reset'); setPassword(''); setConfirmPass(''); setError(null); }}
                 >
                   Lupa password?
                 </button>
@@ -211,25 +186,14 @@ export function AuthPage({ onSignedIn, invite }: { onSignedIn(u: User): void; in
                   ? 'Masuk'
                   : mode === 'register'
                     ? 'Buat akun'
-                    : mode === 'forgot'
-                      ? 'Kirim kode reset'
-                      : 'Simpan password baru'}
+                    : 'Simpan password baru'}
             </button>
-            {(mode === 'forgot' || mode === 'reset') && (
+            {mode === 'reset' && (
               <div className="auth-aux-row">
-                {mode === 'reset' && (
-                  <button
-                    type="button"
-                    className="link-btn"
-                    onClick={() => { setMode('forgot'); setError(null); }}
-                  >
-                    Kirim ulang kode
-                  </button>
-                )}
                 <button
                   type="button"
                   className="link-btn"
-                  onClick={() => { setMode('login'); setError(null); setInfo(null); }}
+                  onClick={() => { setMode('login'); setPassword(''); setConfirmPass(''); setError(null); }}
                 >
                   Kembali ke Masuk
                 </button>

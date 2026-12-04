@@ -127,14 +127,10 @@ function auth_reset(): never
 {
     $in    = body();
     $email = mb_strtolower(str_in($in, 'email', 190));
-    $code  = preg_replace('/\D/', '', (string)($in['code'] ?? ''));
     $pass  = (string)($in['password'] ?? '');
 
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
         fail('Format email belum benar.', 422);
-    }
-    if (strlen($code) !== 6) {
-        fail('Kode reset harus 6 digit angka.', 422);
     }
     if (strlen($pass) < 8) {
         fail('Password baru minimal 8 karakter.', 422);
@@ -143,31 +139,10 @@ function auth_reset(): never
     $u = q('SELECT * FROM users WHERE email = ?', [$email])->fetch();
     if (!$u) {
         usleep(400_000);
-        fail('Kode reset salah atau sudah kedaluwarsa.', 400);
-    }
-
-    $row = q('SELECT * FROM password_resets WHERE user_id = ? ORDER BY id DESC LIMIT 1', [$u['id']])->fetch();
-    if (!$row || (int)$row['expires_at'] < time() || (int)$row['attempts'] >= 5) {
-        if ($row) {
-            q('DELETE FROM password_resets WHERE id = ?', [$row['id']]);
-        }
-        usleep(400_000);
-        fail('Kode reset sudah kedaluwarsa. Minta kode baru.', 400);
-    }
-
-    if (!hash_equals($row['code_hash'], hash('sha256', $code))) {
-        $tries = (int)$row['attempts'] + 1;
-        if ($tries >= 5) {
-            q('DELETE FROM password_resets WHERE id = ?', [$row['id']]);
-        } else {
-            q('UPDATE password_resets SET attempts = ? WHERE id = ?', [$tries, $row['id']]);
-        }
-        usleep(400_000);
-        fail('Kode reset salah. Periksa lagi 6 digit di emailmu.', 400);
+        fail('Email tidak terdaftar.', 404);
     }
 
     q('UPDATE users SET password_hash = ? WHERE id = ?', [password_hash($pass, PASSWORD_DEFAULT), $u['id']]);
-    q('DELETE FROM password_resets WHERE user_id = ?', [$u['id']]);
 
     session_regenerate_id(true);
     $_SESSION['uid'] = (int)$u['id'];
