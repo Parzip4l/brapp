@@ -48,6 +48,13 @@ function tours_finish(int $tourId): never
         throw $e;
     }
 
+    // Evaluasi achievement & XP secara atomik dan idempoten untuk semua rider di tour ini.
+    try {
+        AchievementService::onTourFinished($tourId, false);
+    } catch (Throwable $e) {
+        error_log('[brapp] achievement evaluation error on tour ' . $tourId . ': ' . $e->getMessage());
+    }
+
     $tour = q('SELECT * FROM tours WHERE id = ?', [$tourId])->fetch();
     json_out(['tour' => tour_summary($tour, $uid)]);
 }

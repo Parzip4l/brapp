@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react';
 import { useApp } from '../App';
 import { setThemePref, useTheme } from '../lib/theme';
 import { Bike } from './Bike';
+import { NotificationBell } from './NotificationBell';
 
 function useCurrentTab(): 'home' | 'history' | 'profile' {
   const read = (): 'home' | 'history' | 'profile' => {
     const h = location.hash.replace(/^#/, '') || '/';
     if (h.startsWith('/riwayat')) return 'history';
-    if (h.startsWith('/profil')) return 'profile';
+    if (h.startsWith('/profil') || h.startsWith('/pencapaian')) return 'profile';
     return 'home';
   };
   const [tab, setTab] = useState(read);
@@ -40,6 +41,7 @@ export function Header() {
               <span className="me-chip-name">{user.name}</span>
             </a>
           </nav>
+          <NotificationBell />
           <ThemeToggle />
         </div>
       </header>

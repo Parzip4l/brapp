@@ -43,9 +43,26 @@ function sos_send(int $tourId): never
 
 function sos_resolve(int $tourId): never
 {
-    $uid = require_user();
-    require_member($tourId, $uid);
+    $uid  = require_user();
+    $tour = require_member($tourId, $uid);
+    $active = q('SELECT id, acks FROM tour_alerts WHERE tour_id = ? AND user_id = ? AND resolved_at IS NULL', [$tourId, $uid])->fetchAll();
     q('UPDATE tour_alerts SET resolved_at = ? WHERE tour_id = ? AND user_id = ? AND resolved_at IS NULL', [time(), $tourId, $uid]);
+
+    // Beri penghargaan Helping Hand bagi rider lain yang telah mengonfirmasi menuju lokasi SOS.
+    foreach ($active as $al) {
+        $acks = json_decode((string)$al['acks'], true) ?: [];
+        foreach ($acks as $helperId) {
+            $hid = (int)$helperId;
+            if ($hid > 0 && $hid !== $uid) {
+                try {
+                    AchievementService::onSosHelped($hid, (int)$al['id'], $tour['public_id']);
+                } catch (Throwable $e) {
+                    error_log('[brapp] sos helping hand error: ' . $e->getMessage());
+                }
+            }
+        }
+    }
+
     json_out(['alerts' => tour_alerts($tourId)]);
 }
 

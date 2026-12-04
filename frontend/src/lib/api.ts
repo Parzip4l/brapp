@@ -1,4 +1,25 @@
-import type { Alert, HistoryDetail, HistoryPageResult, Member, ProfileStats, Signal, SosReason, Tour, TourDue, TourId, TourRoute, User } from './types';
+import type {
+  AchievementCategorySummary,
+  AchievementItem,
+  AchievementSummary,
+  Alert,
+  DestinationCheckin,
+  HistoryDetail,
+  HistoryPageResult,
+  Member,
+  ProfileStats,
+  RiderNotification,
+  RiderShowcase,
+  SafetyChecklistState,
+  Signal,
+  SosReason,
+  Tour,
+  TourDue,
+  TourId,
+  TourRoute,
+  User,
+  XpTransaction,
+} from './types';
 
 export class ApiError extends Error {
   constructor(message: string, public status: number) {
@@ -76,5 +97,43 @@ export const api = {
   finishTour: (id: TourId) => request<{ tour: Tour }>('POST', `/tours/${id}/finish`, {}),
   history: (page = 1, limit = 10) => request<HistoryPageResult>('GET', `/history?page=${page}&limit=${limit}`),
   historyDetail: (id: TourId) => request<HistoryDetail>('GET', `/history/${id}`),
+  achievementsSummary: () => request<AchievementSummary>('GET', '/achievements/summary'),
+  achievements: (params?: { status?: string; category?: string; tier?: string; type?: string }) => {
+    const q = new URLSearchParams();
+    if (params?.status && params.status !== 'all') q.set('status', params.status);
+    if (params?.category) q.set('category', params.category);
+    if (params?.tier) q.set('tier', params.tier);
+    if (params?.type) q.set('type', params.type);
+    const qs = q.toString();
+    return request<{ achievements: AchievementItem[]; total: number }>('GET', `/achievements${qs ? `?${qs}` : ''}`);
+  },
+  achievementDetail: (code: string) =>
+    request<{ achievement: AchievementItem; related_tour: { id: string; name: string; ended_at: number } | null }>(
+      'GET',
+      `/achievements/${encodeURIComponent(code)}`,
+    ),
+  achievementCategory: (code: string) =>
+    request<{ category: AchievementCategorySummary; tiers: AchievementItem[] }>(
+      'GET',
+      `/achievements/categories/${encodeURIComponent(code)}`,
+    ),
+  updateFeaturedBadges: (codes: string[]) => request<AchievementSummary>('PATCH', '/achievements/featured', { codes }),
+  xpHistory: (page = 1, limit = 20) =>
+    request<{ transactions: XpTransaction[]; total: number; page: number; total_pages: number }>('GET', `/achievements/xp?page=${page}&limit=${limit}`),
+  notifications: (page = 1, limit = 20) =>
+    request<{ unread_count: number; total: number; page: number; total_pages: number; notifications: RiderNotification[] }>(
+      'GET',
+      `/notifications?page=${page}&limit=${limit}`,
+    ),
+  markNotificationsRead: (ids?: number[]) =>
+    request<{ unread_count: number }>('POST', '/notifications/read', ids ? { ids } : {}),
+  riderShowcase: (userId: number) => request<RiderShowcase>('GET', `/riders/${userId}/showcase`),
+  checklist: (id: TourId) => request<SafetyChecklistState>('GET', `/tours/${id}/checklist`),
+  saveChecklist: (id: TourId, checked: string[]) => request<SafetyChecklistState>('POST', `/tours/${id}/checklist`, { checked }),
+  checkins: (id: TourId) => request<{ types: Record<string, string>; checkins: DestinationCheckin[] }>('GET', `/tours/${id}/checkins`),
+  createCheckin: (
+    id: TourId,
+    p: { name: string; destination_type: string; my_lat: number; my_lng: number; stop_id?: number },
+  ) => request<{ ok: true; xp_gained: number; unlocked: AchievementItem[] }>('POST', `/tours/${id}/checkins`, p),
   ice: () => request<{ iceServers: RTCIceServer[] }>('GET', '/ice'),
 };

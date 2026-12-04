@@ -151,3 +151,123 @@ export interface TourDue {
   created_at: number;
   payments: DuePayment[];
 }
+
+export type AchievementTier = 'bronze' | 'silver' | 'gold' | 'platinum' | 'legendary' | 'special';
+
+export interface RiderLevelInfo {
+  level: number;
+  rank_code: string;
+  rank_name: string;
+  total_xp: number;
+  level_min_xp: number;
+  next_level_xp: number | null;
+  xp_to_next: number;
+  progress_pct: number;
+}
+
+export interface AchievementItem {
+  code: string;
+  type: 'main' | 'special';
+  category: string;
+  tier: AchievementTier;
+  level: number;
+  rarity: string;
+  color: string;
+  symbol: string;
+  name: string;
+  description: string;
+  metric: string;
+  target: number;
+  unit: string;
+  unit_divisor: number;
+  xp: number;
+  visibility: string;
+  status: 'active' | 'unavailable';
+  rule_version: string;
+  unlocked: boolean;
+  unlocked_at: number | null;
+  source_tour_public_id: string | null;
+  current_value: number;
+  progress_pct: number;
+}
+
+export interface AchievementCategorySummary {
+  code: string;
+  name: string;
+  description: string;
+  metric: string;
+  unit: string;
+  unit_divisor: number;
+  symbol: string;
+  order: number;
+  current_value: number;
+  current_tier: AchievementTier | null;
+  unlocked_count: number;
+  total_count: number;
+  next: AchievementItem | null;
+}
+
+export interface AchievementSummary {
+  level: RiderLevelInfo;
+  unlocked_count: number;
+  total_count: number;
+  catalog_total: number;
+  completion_pct: number;
+  featured_badges: AchievementItem[];
+  featured_codes: string[];
+  recent_unlocked: AchievementItem[];
+  next_milestones: AchievementItem[];
+  categories: AchievementCategorySummary[];
+}
+
+export interface XpTransaction {
+  id: number;
+  source_event: string;
+  reference_id: string;
+  amount: number;
+  note: string;
+  created_at: number;
+}
+
+export interface RiderNotification {
+  id: number;
+  kind: string;
+  title: string;
+  body: string;
+  payload: Record<string, unknown> | null;
+  deep_link: string;
+  read: boolean;
+  created_at: number;
+}
+
+export interface SafetyChecklistState {
+  items: Record<string, string>;
+  checked: string[];
+  completed_at: number | null;
+  counted: boolean;
+}
+
+export interface DestinationCheckin {
+  destination_uid: string;
+  name: string;
+  destination_type: string;
+  lat: number;
+  lng: number;
+  visited_at: number;
+}
+
+export interface RiderShowcase {
+  rider: User & { member_since: number };
+  level: RiderLevelInfo;
+  unlocked_count: number;
+  total_count: number;
+  featured_badges: AchievementItem[];
+  recent_unlocked: AchievementItem[];
+  stats: {
+    total_distance_m: number;
+    completed_tours: number;
+    visited_cities: number;
+    visited_destinations: number;
+    active_months: number;
+  };
+}

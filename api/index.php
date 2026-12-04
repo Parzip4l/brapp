@@ -3,6 +3,10 @@ declare(strict_types=1);
 
 // Satu pintu masuk untuk semua endpoint /api/*. Butuh PHP 8.1+.
 require __DIR__ . '/lib/bootstrap.php';
+require __DIR__ . '/lib/gamification/Catalog.php';
+require __DIR__ . '/lib/gamification/XpService.php';
+require __DIR__ . '/lib/gamification/Evaluator.php';
+require __DIR__ . '/lib/gamification/AchievementService.php';
 require __DIR__ . '/routes/auth.php';
 require __DIR__ . '/routes/profile.php';
 require __DIR__ . '/routes/tours.php';
@@ -11,6 +15,9 @@ require __DIR__ . '/routes/route.php';
 require __DIR__ . '/routes/sos.php';
 require __DIR__ . '/routes/history.php';
 require __DIR__ . '/routes/dues.php';
+require __DIR__ . '/routes/achievements.php';
+require __DIR__ . '/routes/checklist.php';
+require __DIR__ . '/routes/checkins.php';
 
 $method = $_SERVER['REQUEST_METHOD'];
 $uri    = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
@@ -48,6 +55,19 @@ $routes = [
     ['POST',  '#^/tours/{tour}/finish$#',     'tours_finish'],
     ['GET',   '#^/history$#',                'history_list'],
     ['GET',   '#^/history/{tour}$#',          'history_show'],
+    ['GET',   '#^/achievements/summary$#',    'achievements_summary'],
+    ['GET',   '#^/achievements$#',            'achievements_list'],
+    ['GET',   '#^/achievements/xp$#',         'achievements_xp_history'],
+    ['PATCH', '#^/achievements/featured$#',   'achievements_featured_update'],
+    ['GET',   '#^/achievements/categories/([a-z_]+)$#', 'achievements_category'],
+    ['GET',   '#^/achievements/([a-z0-9._-]+)$#',       'achievements_detail'],
+    ['GET',   '#^/notifications$#',           'notifications_list'],
+    ['POST',  '#^/notifications/read$#',      'notifications_read'],
+    ['GET',   '#^/riders/(\d+)/showcase$#',   'rider_showcase'],
+    ['GET',   '#^/tours/{tour}/checklist$#',  'checklist_get'],
+    ['POST',  '#^/tours/{tour}/checklist$#',  'checklist_save'],
+    ['GET',   '#^/tours/{tour}/checkins$#',   'checkins_list'],
+    ['POST',  '#^/tours/{tour}/checkins$#',   'checkins_create'],
     ['GET',   '#^/invite/([A-Za-z0-9]{4,8})$#', 'invite_info'],
     ['GET',   '#^/ice$#',                    'live_ice'],
 ];

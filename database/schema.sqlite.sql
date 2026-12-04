@@ -102,6 +102,7 @@ CREATE TABLE IF NOT EXISTS tour_results (
   first_at   INTEGER NULL,
   last_at    INTEGER NULL,
   track      TEXT NULL,
+  verification_status TEXT NOT NULL DEFAULT 'verified',
   PRIMARY KEY (tour_id, user_id)
 );
 
@@ -134,3 +135,107 @@ CREATE TABLE IF NOT EXISTS password_resets (
   created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_resets ON password_resets (user_id);
+
+CREATE TABLE IF NOT EXISTS rider_statistics (
+  user_id               INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  total_xp              INTEGER NOT NULL DEFAULT 0,
+  level                 INTEGER NOT NULL DEFAULT 1,
+  rank_code             TEXT NOT NULL DEFAULT 'rookie_rider',
+  total_distance_m      INTEGER NOT NULL DEFAULT 0,
+  completed_tours       INTEGER NOT NULL DEFAULT 0,
+  completed_group_rides INTEGER NOT NULL DEFAULT 0,
+  organized_tours       INTEGER NOT NULL DEFAULT 0,
+  visited_cities        INTEGER NOT NULL DEFAULT 0,
+  visited_provinces     INTEGER NOT NULL DEFAULT 0,
+  visited_islands       INTEGER NOT NULL DEFAULT 0,
+  visited_destinations  INTEGER NOT NULL DEFAULT 0,
+  completed_checklists  INTEGER NOT NULL DEFAULT 0,
+  active_months         INTEGER NOT NULL DEFAULT 0,
+  featured_badges       TEXT NOT NULL DEFAULT '[]',
+  updated_at            INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS rider_achievements (
+  id                    INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id               INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  achievement_code      TEXT NOT NULL,
+  rule_version          TEXT NOT NULL DEFAULT '1.0',
+  unlocked_at           INTEGER NOT NULL,
+  source_event_id       TEXT NOT NULL DEFAULT '',
+  source_tour_public_id TEXT NULL,
+  xp_awarded            INTEGER NOT NULL DEFAULT 0,
+  UNIQUE (user_id, achievement_code)
+);
+CREATE INDEX IF NOT EXISTS idx_rider_unlocked ON rider_achievements (user_id, unlocked_at);
+
+CREATE TABLE IF NOT EXISTS rider_achievement_progress (
+  user_id          INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  achievement_code TEXT NOT NULL,
+  current_value    INTEGER NOT NULL DEFAULT 0,
+  target_value     INTEGER NOT NULL DEFAULT 0,
+  updated_at       INTEGER NOT NULL,
+  PRIMARY KEY (user_id, achievement_code)
+);
+
+CREATE TABLE IF NOT EXISTS rider_xp_transactions (
+  id              INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id         INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  idempotency_key TEXT NOT NULL UNIQUE,
+  source_event    TEXT NOT NULL,
+  reference_id    TEXT NOT NULL DEFAULT '',
+  amount          INTEGER NOT NULL,
+  note            TEXT NOT NULL DEFAULT '',
+  created_at      INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_xp_user ON rider_xp_transactions (user_id, created_at);
+
+CREATE TABLE IF NOT EXISTS processed_domain_events (
+  event_key    TEXT PRIMARY KEY,
+  event_type   TEXT NOT NULL,
+  user_id      INTEGER NOT NULL,
+  processed_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_pde_user ON processed_domain_events (user_id, processed_at);
+
+CREATE TABLE IF NOT EXISTS rider_active_months (
+  user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  year_month    TEXT NOT NULL,
+  first_tour_id INTEGER NULL,
+  created_at    INTEGER NOT NULL,
+  PRIMARY KEY (user_id, year_month)
+);
+
+CREATE TABLE IF NOT EXISTS rider_notifications (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind         TEXT NOT NULL,
+  title        TEXT NOT NULL,
+  body         TEXT NOT NULL DEFAULT '',
+  payload_json TEXT NULL,
+  deep_link    TEXT NOT NULL DEFAULT '',
+  read_at      INTEGER NULL,
+  created_at   INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_notif_user ON rider_notifications (user_id, read_at, created_at);
+
+CREATE TABLE IF NOT EXISTS tour_safety_checklists (
+  tour_id      INTEGER NOT NULL REFERENCES tours(id) ON DELETE CASCADE,
+  user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  items_json   TEXT NOT NULL DEFAULT '[]',
+  completed_at INTEGER NOT NULL,
+  counted_at   INTEGER NULL,
+  PRIMARY KEY (tour_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS rider_visited_destinations (
+  user_id               INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  destination_uid       TEXT NOT NULL,
+  name                  TEXT NOT NULL,
+  destination_type      TEXT NOT NULL DEFAULT 'other',
+  lat                   REAL NOT NULL,
+  lng                   REAL NOT NULL,
+  visited_at            INTEGER NOT NULL,
+  source_tour_public_id TEXT NULL,
+  PRIMARY KEY (user_id, destination_uid)
+);
+CREATE INDEX IF NOT EXISTS idx_rvd_type ON rider_visited_destinations (user_id, destination_type);

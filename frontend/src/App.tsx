@@ -8,6 +8,8 @@ import { RidePage } from './pages/RidePage';
 import { RoutePage } from './pages/RoutePage';
 import { HistoryPage } from './pages/HistoryPage';
 import { HistoryListPage } from './pages/HistoryListPage';
+import { AchievementsPage } from './pages/AchievementsPage';
+import { AchievementUnlockModal } from './components/AchievementUnlockModal';
 import { JoinPage } from './pages/JoinPage';
 
 // ---------- sesi & notifikasi ----------
@@ -69,8 +71,13 @@ export function App() {
     const ride = path.match(/^\/tour\/([a-z0-9]+)$/);
     const route = path.match(/^\/tour\/([a-z0-9]+)\/rute$/);
     const history = path.match(/^\/riwayat\/([a-z0-9]+)$/);
+    const achCat = path.match(/^\/pencapaian\/kategori\/([a-z_]+)$/);
+    const achDet = path.match(/^\/pencapaian\/([a-z0-9._-]+)$/);
     if (history) page = <HistoryPage key={history[1]} tourId={history[1]} />;
     else if (path === '/riwayat') page = <HistoryListPage />;
+    else if (achCat) page = <AchievementsPage key={`cat-${achCat[1]}`} categoryCode={achCat[1]} />;
+    else if (achDet) page = <AchievementsPage key={`ach-${achDet[1]}`} achievementCode={achDet[1]} />;
+    else if (path === '/pencapaian') page = <AchievementsPage />;
     else if (route) page = <RoutePage key={route[1]} tourId={route[1]} />;
     else if (ride) page = <RidePage key={ride[1]} tourId={ride[1]} />;
     else if (path === '/profil/edit') page = <ProfilePage section="edit" />;
@@ -83,6 +90,7 @@ export function App() {
   return (
     <Ctx.Provider value={{ user: user as User, setUser, toast }}>
       {page}
+      {user && <AchievementUnlockModal suppress={path.startsWith('/tour/')} />}
       <div className="toast-region" role="status" aria-live="polite">
         {toastMsg && <div className="toast">{toastMsg}</div>}
       </div>

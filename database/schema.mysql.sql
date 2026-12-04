@@ -118,6 +118,7 @@ CREATE TABLE tour_results (
   first_at   INT UNSIGNED NULL,
   last_at    INT UNSIGNED NULL,
   track      MEDIUMTEXT NULL,
+  verification_status VARCHAR(16) NOT NULL DEFAULT 'verified',
   PRIMARY KEY (tour_id, user_id),
   FOREIGN KEY (tour_id) REFERENCES tours(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -155,5 +156,120 @@ CREATE TABLE password_resets (
   expires_at INT UNSIGNED NOT NULL,
   created_at INT UNSIGNED NOT NULL,
   INDEX idx_user (user_id),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Core Gamification & Achievement System (Phase 1)
+CREATE TABLE rider_statistics (
+  user_id               INT UNSIGNED NOT NULL PRIMARY KEY,
+  total_xp              INT UNSIGNED NOT NULL DEFAULT 0,
+  level                 SMALLINT UNSIGNED NOT NULL DEFAULT 1,
+  rank_code             VARCHAR(32) NOT NULL DEFAULT 'rookie_rider',
+  total_distance_m      BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  completed_tours       INT UNSIGNED NOT NULL DEFAULT 0,
+  completed_group_rides INT UNSIGNED NOT NULL DEFAULT 0,
+  organized_tours       INT UNSIGNED NOT NULL DEFAULT 0,
+  visited_cities        INT UNSIGNED NOT NULL DEFAULT 0,
+  visited_provinces     INT UNSIGNED NOT NULL DEFAULT 0,
+  visited_islands       INT UNSIGNED NOT NULL DEFAULT 0,
+  visited_destinations  INT UNSIGNED NOT NULL DEFAULT 0,
+  completed_checklists  INT UNSIGNED NOT NULL DEFAULT 0,
+  active_months         INT UNSIGNED NOT NULL DEFAULT 0,
+  featured_badges       VARCHAR(255) NOT NULL DEFAULT '[]',
+  updated_at            INT UNSIGNED NOT NULL DEFAULT 0,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE rider_achievements (
+  id                    INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  user_id               INT UNSIGNED NOT NULL,
+  achievement_code      VARCHAR(64)  NOT NULL,
+  rule_version          VARCHAR(16)  NOT NULL DEFAULT '1.0',
+  unlocked_at           INT UNSIGNED NOT NULL,
+  source_event_id       VARCHAR(120) NOT NULL DEFAULT '',
+  source_tour_public_id VARCHAR(16)  NULL,
+  xp_awarded            INT UNSIGNED NOT NULL DEFAULT 0,
+  UNIQUE KEY uq_rider_ach (user_id, achievement_code),
+  INDEX idx_rider_unlocked (user_id, unlocked_at),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE rider_achievement_progress (
+  user_id          INT UNSIGNED NOT NULL,
+  achievement_code VARCHAR(64)  NOT NULL,
+  current_value    BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  target_value     BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  updated_at       INT UNSIGNED NOT NULL,
+  PRIMARY KEY (user_id, achievement_code),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE rider_xp_transactions (
+  id              INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  user_id         INT UNSIGNED NOT NULL,
+  idempotency_key VARCHAR(160) NOT NULL UNIQUE,
+  source_event    VARCHAR(64)  NOT NULL,
+  reference_id    VARCHAR(100) NOT NULL DEFAULT '',
+  amount          INT          NOT NULL,
+  note            VARCHAR(200) NOT NULL DEFAULT '',
+  created_at      INT UNSIGNED NOT NULL,
+  INDEX idx_xp_user (user_id, created_at),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE processed_domain_events (
+  event_key    VARCHAR(160) NOT NULL PRIMARY KEY,
+  event_type   VARCHAR(64)  NOT NULL,
+  user_id      INT UNSIGNED NOT NULL,
+  processed_at INT UNSIGNED NOT NULL,
+  INDEX idx_pde_user (user_id, processed_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE rider_active_months (
+  user_id       INT UNSIGNED NOT NULL,
+  year_month    CHAR(7)      NOT NULL,
+  first_tour_id INT UNSIGNED NULL,
+  created_at    INT UNSIGNED NOT NULL,
+  PRIMARY KEY (user_id, year_month),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE rider_notifications (
+  id           INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  user_id      INT UNSIGNED NOT NULL,
+  kind         VARCHAR(40)  NOT NULL,
+  title        VARCHAR(140) NOT NULL,
+  body         VARCHAR(300) NOT NULL DEFAULT '',
+  payload_json MEDIUMTEXT   NULL,
+  deep_link    VARCHAR(160) NOT NULL DEFAULT '',
+  read_at      INT UNSIGNED NULL,
+  created_at   INT UNSIGNED NOT NULL,
+  INDEX idx_notif_user (user_id, read_at, created_at),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Extended Achievements Phase 2: Pre-ride Safety Checklist & Destination Check-in
+CREATE TABLE tour_safety_checklists (
+  tour_id      INT UNSIGNED NOT NULL,
+  user_id      INT UNSIGNED NOT NULL,
+  items_json   VARCHAR(500) NOT NULL DEFAULT '[]',
+  completed_at INT UNSIGNED NOT NULL,
+  counted_at   INT UNSIGNED NULL,
+  PRIMARY KEY (tour_id, user_id),
+  FOREIGN KEY (tour_id) REFERENCES tours(id) ON DELETE CASCADE,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE rider_visited_destinations (
+  user_id               INT UNSIGNED NOT NULL,
+  destination_uid       VARCHAR(120) NOT NULL,
+  name                  VARCHAR(120) NOT NULL,
+  destination_type      VARCHAR(24)  NOT NULL DEFAULT 'other',
+  lat                   DOUBLE       NOT NULL,
+  lng                   DOUBLE       NOT NULL,
+  visited_at            INT UNSIGNED NOT NULL,
+  source_tour_public_id VARCHAR(16)  NULL,
+  PRIMARY KEY (user_id, destination_uid),
+  INDEX idx_rvd_type (user_id, destination_type),
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

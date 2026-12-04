@@ -8,7 +8,9 @@ import { bearing, distance, formatAgo, formatDistance, formatSpeed } from '../li
 import { fetchApproachRoute, formatClock, formatDay, formatDuration, formatKm, kindLabel } from '../lib/routing';
 import { setThemeLocation, setThemePref, useTheme, type ThemePref } from '../lib/theme';
 import { InviteQr } from '../components/InviteQr';
+import { RiderShowcaseModal } from '../components/RiderShowcaseModal';
 import { formatRp, TourDues } from '../components/TourDues';
+import { DestinationCheckinBox, SafetyChecklistBox } from '../components/TourExtras';
 import { inviteLink } from '../lib/invite';
 import { AlertModal, AlertStrip, MySosBanner, SosButton, SosSheet, type AlertView } from '../components/Sos';
 import { playAlarm, smsLink } from '../lib/sos';
@@ -93,6 +95,7 @@ function Lobby({
   const { user, toast } = useApp();
   const [showQr, setShowQr] = useState(false);
   const [tab, setTab] = useState<'info' | 'members' | 'dues'>('info');
+  const [showcaseId, setShowcaseId] = useState<number | null>(null);
 
   const onlineCount = members.filter((m) => m.online).length;
   const myUnpaidDues = dues.filter((d) => (d.payments.find((p) => p.user_id === user.id)?.status ?? 'unpaid') === 'unpaid');
@@ -193,16 +196,9 @@ function Lobby({
 
             <RouteSummary tour={tour} route={route} />
 
-            <details className="checklist-box">
-              <summary>Persiapan sebelum berangkat</summary>
-              <div className="checklist">
-                <ul>
-                  <li>Pasang HP di holder dan sambungkan headset atau intercom helm lewat Bluetooth.</li>
-                  <li>Izinkan mikrofon dan lokasi saat diminta browser.</li>
-                  <li>Biarkan aplikasi tetap terbuka. Layar dijaga tetap menyala selama ride.</li>
-                </ul>
-              </div>
-            </details>
+            <SafetyChecklistBox tourId={tour.id} />
+
+            <DestinationCheckinBox tourId={tour.id} stops={route?.stops ?? []} />
 
             <div className="lobby-foot-actions">
               {tour.is_owner && <FinishTourButton tour={tour} />}
@@ -219,7 +215,14 @@ function Lobby({
             </div>
             <ul className="roster roster-static">
               {members.map((m) => (
-                <li key={m.id} className="rider">
+                <li
+                  key={m.id}
+                  className="rider rider-button"
+                  onClick={() => setShowcaseId(m.id)}
+                  onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), setShowcaseId(m.id))}
+                  tabIndex={0}
+                  aria-label={`Lihat profil ${m.name}`}
+                >
                   <span className="rider-bike"><Bike user={m} size={20} /></span>
                   <span className="rider-main">
                     <span className="rider-name">{m.id === user.id ? `${m.name} (kamu)` : m.name}</span>
@@ -231,6 +234,7 @@ function Lobby({
                 </li>
               ))}
             </ul>
+            {showcaseId !== null && <RiderShowcaseModal userId={showcaseId} onClose={() => setShowcaseId(null)} />}
           </section>
         )}
 

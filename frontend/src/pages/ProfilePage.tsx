@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { navigate, useApp } from '../App';
 import { Bike, Plate } from '../components/Bike';
+import { BadgeIcon } from '../components/BadgeIcon';
 import { Header } from '../components/Header';
 import { api } from '../lib/api';
 import { BIKE_TYPES, TANK_COLORS } from '../lib/bikes';
 import { formatClock, formatDuration, formatKm } from '../lib/routing';
 import { setThemePref, sunTimes, useTheme, type ThemePref } from '../lib/theme';
-import type { BikeType, ProfileStats } from '../lib/types';
+import type { AchievementSummary, BikeType, ProfileStats } from '../lib/types';
 
 export type ProfileSection = 'edit' | 'icon' | 'theme';
 
@@ -32,9 +33,11 @@ function ProfileOverview() {
   const { user, setUser } = useApp();
   const { pref } = useTheme();
   const [stats, setStats] = useState<ProfileStats | null>(null);
+  const [ach, setAch] = useState<AchievementSummary | null>(null);
 
   useEffect(() => {
     api.myStats().then((r) => setStats(r.stats)).catch(() => {});
+    api.achievementsSummary().then(setAch).catch(() => {});
   }, []);
 
   async function logout() {
@@ -66,6 +69,31 @@ function ProfileOverview() {
             </div>
           </div>
         </section>
+
+        {ach && (
+          <a className="rank-strip" href="#/pencapaian">
+            <div className="rank-strip-top">
+              <div>
+                <span className="rank-strip-label">Level {ach.level.level}</span>
+                <strong>{ach.level.rank_name}</strong>
+              </div>
+              <span className="rank-strip-xp">{ach.level.total_xp.toLocaleString('id-ID')} XP</span>
+            </div>
+            <div className="ach-bar is-thin">
+              <span style={{ width: `${ach.level.progress_pct}%` }} />
+            </div>
+            {ach.featured_badges.length > 0 && (
+              <div className="rank-strip-badges">
+                {ach.featured_badges.map((b) => (
+                  <span key={b.code} className="rank-mini-badge" title={b.name}>
+                    <BadgeIcon symbol={b.symbol} tier={b.tier} color={b.color} size={28} />
+                    <span>{b.name}</span>
+                  </span>
+                ))}
+              </div>
+            )}
+          </a>
+        )}
 
         <section className="stats-card" aria-labelledby="stats-heading">
           <div className="stats-card-head">
@@ -115,6 +143,15 @@ function ProfileOverview() {
         </section>
 
         <nav className="profile-menu" aria-label="Pengaturan profil">
+          <a className="menu-row" href="#/pencapaian">
+            <span className="menu-row-icon"><TrophyIcon /></span>
+            <span className="menu-row-main">
+              <strong>Pencapaian & badge</strong>
+              <span>{ach ? `${ach.unlocked_count} / ${ach.total_count} badge terbuka · ${ach.level.rank_name}` : 'Lihat level, XP, dan koleksi badge'}</span>
+            </span>
+            <span className="menu-row-chev" aria-hidden="true">›</span>
+          </a>
+
           <a className="menu-row" href="#/profil/edit">
             <span className="menu-row-icon"><UserIcon /></span>
             <span className="menu-row-main">
@@ -418,6 +455,15 @@ function ClockIcon() {
     <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <circle cx="12" cy="12" r="9" />
       <path d="M12 7v5l3.5 2" />
+    </svg>
+  );
+}
+
+function TrophyIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z" />
+      <path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3" />
     </svg>
   );
 }
