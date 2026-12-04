@@ -271,14 +271,46 @@ img { display: block; }
 /* ---------- beranda ---------- */
 
 .home { max-width: 1080px; margin: 0 auto; padding: 12px 16px calc(40px + var(--safe-bottom)); }
-.home-intro { margin: 12px 0 28px; display: grid; gap: 8px; }
+.home-intro { margin: 8px 0 18px; display: grid; gap: 6px; }
 .home-intro p { max-width: 52ch; }
+
+/* ---------- touring aktif di puncak beranda ---------- */
+.active-tours { margin-bottom: 24px; display: grid; gap: 10px; }
+.active-tours-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.active-tours-head .section-title { margin: 0; }
+.active-tours-count {
+  font: 600 14px/1 var(--font-sign); color: var(--muted); font-variant-numeric: tabular-nums;
+}
+.active-tour-skeleton { height: 112px; }
+.active-tour-grid { display: grid; gap: 12px; }
+.active-tour-card {
+  display: grid; gap: 10px; padding: 16px 18px; text-decoration: none;
+  background: var(--surface); border: 1.5px solid var(--line); border-left: 5px solid var(--marking);
+  border-radius: var(--r-lg); box-shadow: 0 2px 8px var(--shadow);
+  transition: background-color .15s, border-color .15s, transform .08s;
+}
+.active-tour-card.is-live { border-left-color: var(--go); }
+.active-tour-card:hover { background: var(--surface-2); border-color: var(--line-strong); border-left-color: var(--marking); }
+.active-tour-card.is-live:hover { border-left-color: var(--go); }
+.active-tour-card:active { transform: translateY(1px); }
+.active-tour-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.active-tour-badge {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
+  font: 700 13px/1.1 var(--font-sign); letter-spacing: .02em;
+  background: var(--marking-soft); color: var(--ink);
+}
+.active-tour-badge.is-live { background: rgba(21, 131, 74, .12); color: var(--go); }
+:root[data-theme='dark'] .active-tour-badge.is-live { background: rgba(70, 180, 122, .16); }
+.active-tour-badge .live-dot { font-size: 13px; }
+.active-tour-body { display: grid; gap: 4px; min-width: 0; }
+.active-tour-name { font: 700 20px/1.2 var(--font-sign); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.active-tour-cta { font: 600 15px/1 var(--font-sign); color: var(--ink); }
 
 /* ---------- pasang ke layar utama ---------- */
 .install-card {
   display: flex; gap: 14px; align-items: flex-start;
   background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--marking);
-  border-radius: var(--r-lg); padding: 16px; margin: -12px 0 24px;
+  border-radius: var(--r-lg); padding: 16px; margin: 0 0 24px;
 }
 .install-icon { width: 52px; height: 52px; flex: none; border-radius: 12px; }
 .install-body { display: grid; gap: 6px; min-width: 0; }
@@ -304,7 +336,10 @@ img { display: block; }
 .live-dot::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
 
 @media (min-width: 860px) {
+  .active-tour-grid:not(.is-single) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
   .home-grid { grid-template-columns: 340px 1fr; gap: 40px; }
+  .home-grid.is-actions-only { grid-template-columns: 1fr; }
+  .home-grid.is-actions-only .home-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
 }
 
 /* ---------- profil ---------- */
@@ -1235,6 +1270,7 @@ img { display: block; }
   display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
   margin-top: 28px; margin-bottom: 10px;
 }
+.history-section-head.is-top { margin-top: 0; }
 .history-section-head .section-title { margin: 0; }
 .history-all-link {
   font: 600 15px/1 var(--font-sign); color: var(--ink); text-decoration: none;

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { navigate, useApp } from '../App';
 import { Header } from '../components/Header';
 import { InstallPrompt } from '../components/InstallPrompt';
@@ -27,74 +27,124 @@ export function HomePage() {
       .catch(() => {});
   }, []);
 
+  const activeTours = useMemo(() => {
+    if (!tours) return null;
+    return [...tours].sort((a, b) => {
+      const aLive = a.online_count > 0 ? 1 : 0;
+      const bLive = b.online_count > 0 ? 1 : 0;
+      if (bLive !== aLive) return bLive - aLive;
+      if (b.online_count !== a.online_count) return b.online_count - a.online_count;
+      return b.created_at - a.created_at;
+    });
+  }, [tours]);
+
+  const hasActiveTours = (activeTours?.length ?? 0) > 0;
+  const showActiveSection = tours === null || Boolean(loadError) || hasActiveTours;
+  const showEmptyNotice = tours !== null && tours.length === 0 && history.length === 0;
+  const showRightColumn = history.length > 0 || showEmptyNotice;
+
   return (
     <div className="page">
       <Header />
       <main className="home">
         <div className="home-intro">
           <h1 className="page-title">Halo, {user.name}</h1>
-          <p className="muted">Buat tour lalu bagikan kodenya, atau masukkan kode dari ketua rombongan.</p>
+          {!hasActiveTours && (
+            <p className="muted">Buat tour lalu bagikan kodenya, atau masukkan kode dari ketua rombongan.</p>
+          )}
         </div>
+
+        {showActiveSection && (
+          <section className="active-tours" aria-labelledby="active-tours-title">
+            <div className="active-tours-head">
+              <h2 id="active-tours-title" className="section-title">Touring aktif</h2>
+              {activeTours && activeTours.length > 1 && (
+                <span className="active-tours-count">{activeTours.length} tour</span>
+              )}
+            </div>
+            {loadError && <p className="form-error">{loadError}</p>}
+            {tours === null && !loadError && <div className="skeleton active-tour-skeleton" />}
+            {activeTours && activeTours.length > 0 && (
+              <ul className={`active-tour-grid ${activeTours.length === 1 ? 'is-single' : ''}`}>
+                {activeTours.map((t) => (
+                  <li key={t.id}>
+                    <a className={`active-tour-card ${t.online_count > 0 ? 'is-live' : ''}`} href={`#/tour/${t.id}`}>
+                      <div className="active-tour-top">
+                        {t.online_count > 0 ? (
+                          <span className="active-tour-badge is-live">
+                            <span className="live-dot">{t.online_count} sedang jalan</span>
+                          </span>
+                        ) : (
+                          <span className="active-tour-badge">Aktif</span>
+                        )}
+                        <span className="code-chip">{t.invite_code}</span>
+                      </div>
+                      <div className="active-tour-body">
+                        <span className="active-tour-name">{t.name}</span>
+                        <span className="tour-row-meta">
+                          <span>{t.member_count} rider</span>
+                          {t.route_distance != null && t.route_distance > 0 && (
+                            <span>{formatKm(t.route_distance)}</span>
+                          )}
+                          {t.depart_at != null && (
+                            <span>{formatDay(t.depart_at)}, {formatClock(t.depart_at)}</span>
+                          )}
+                        </span>
+                      </div>
+                      <span className="active-tour-cta" aria-hidden="true">Buka touring ›</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
 
         <InstallPrompt />
 
-        <div className="home-grid">
+        <div className={`home-grid ${!showRightColumn ? 'is-actions-only' : ''}`}>
           <div className="home-actions">
             <JoinTour />
             <CreateTour />
           </div>
 
-          <section className="tour-list" aria-labelledby="tour-list-title">
-            <h2 id="tour-list-title" className="section-title">Tour kamu</h2>
-            {loadError && <p className="form-error">{loadError}</p>}
-            {!tours && !loadError && <div className="skeleton" />}
-            {tours?.length === 0 && (
-              <p className="empty">Belum ada tour. Buat tour baru, lalu bagikan kodenya ke rombongan.</p>
-            )}
-            <ul>
-              {tours?.map((t) => (
-                <li key={t.id}>
-                  <a className="tour-row" href={`#/tour/${t.id}`}>
-                    <span className="tour-row-main">
-                      <span className="tour-row-name">{t.name}</span>
-                      <span className="tour-row-meta">
-                        {t.member_count} rider
-                        {t.online_count > 0 && <span className="live-dot">{t.online_count} sedang jalan</span>}
-                      </span>
-                    </span>
-                    <span className="code-chip">{t.invite_code}</span>
-                  </a>
-                </li>
-              ))}
-            </ul>
-            {history.length > 0 && (
-              <>
-                <div className="history-section-head">
-                  <h2 className="section-title">Riwayat terbaru</h2>
-                  <a className="history-all-link" href="#/riwayat">
-                    Lihat semua ({historyTotal}) ›
-                  </a>
-                </div>
-                <ul>
-                  {history.map((h) => (
-                    <li key={h.id}>
-                      <a className="tour-row" href={`#/riwayat/${h.id}`}>
-                        <span className="tour-row-main">
-                          <span className="tour-row-name">{h.name}</span>
-                          <span className="tour-row-meta">
-                            {formatDay(h.started)}, {formatClock(h.started)}
-                            {h.distance > 0 && <span>{formatKm(h.distance)}</span>}
-                            {h.finished > h.started && <span>{formatDuration(h.finished - h.started)}</span>}
+          {showRightColumn && (
+            <section className="tour-list" aria-labelledby="history-list-title">
+              {showEmptyNotice && (
+                <>
+                  <h2 id="history-list-title" className="section-title">Tour kamu</h2>
+                  <p className="empty">Belum ada tour aktif. Buat tour baru, lalu bagikan kodenya ke rombongan.</p>
+                </>
+              )}
+              {history.length > 0 && (
+                <>
+                  <div className="history-section-head is-top">
+                    <h2 id="history-list-title" className="section-title">Riwayat terbaru</h2>
+                    <a className="history-all-link" href="#/riwayat">
+                      Lihat semua ({historyTotal}) ›
+                    </a>
+                  </div>
+                  <ul>
+                    {history.map((h) => (
+                      <li key={h.id}>
+                        <a className="tour-row" href={`#/riwayat/${h.id}`}>
+                          <span className="tour-row-main">
+                            <span className="tour-row-name">{h.name}</span>
+                            <span className="tour-row-meta">
+                              {formatDay(h.started)}, {formatClock(h.started)}
+                              {h.distance > 0 && <span>{formatKm(h.distance)}</span>}
+                              {h.finished > h.started && <span>{formatDuration(h.finished - h.started)}</span>}
+                            </span>
                           </span>
-                        </span>
-                        <span className="history-riders">{h.riders} rider</span>
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
-          </section>
+                          <span className="history-riders">{h.riders} rider</span>
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </section>
+          )}
         </div>
       </main>
     </div>
