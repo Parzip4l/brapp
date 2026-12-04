@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useApp } from '../App';
+import { setThemePref, useTheme } from '../lib/theme';
 import { Bike } from './Bike';
 
 function useCurrentTab(): 'home' | 'history' | 'profile' {
@@ -28,16 +29,19 @@ export function Header() {
           <img className="brand-logo" src="/icon-192.png" alt="" width="36" height="36" />
           Brendy App
         </a>
-        <nav className="desktop-nav" aria-label="Navigasi utama">
-          <a className={`nav-pill ${tab === 'home' ? 'is-active' : ''}`} href="#/">Beranda</a>
-          <a className={`nav-pill ${tab === 'history' ? 'is-active' : ''}`} href="#/riwayat">Riwayat</a>
-          <a className={`me-chip ${tab === 'profile' ? 'is-active' : ''}`} href="#/profil" aria-label="Buka profil">
-            <span className="me-chip-bike">
-              <Bike user={user} size={16} />
-            </span>
-            <span className="me-chip-name">{user.name}</span>
-          </a>
-        </nav>
+        <div className="header-actions">
+          <nav className="desktop-nav" aria-label="Navigasi utama">
+            <a className={`nav-pill ${tab === 'home' ? 'is-active' : ''}`} href="#/">Beranda</a>
+            <a className={`nav-pill ${tab === 'history' ? 'is-active' : ''}`} href="#/riwayat">Riwayat</a>
+            <a className={`me-chip ${tab === 'profile' ? 'is-active' : ''}`} href="#/profil" aria-label="Buka profil">
+              <span className="me-chip-bike">
+                <Bike user={user} size={16} />
+              </span>
+              <span className="me-chip-name">{user.name}</span>
+            </a>
+          </nav>
+          <ThemeToggle />
+        </div>
       </header>
 
       <nav className="bottom-nav" aria-label="Navigasi utama">
@@ -81,5 +85,35 @@ function ProfileIcon({ active }: { active: boolean }) {
       <circle cx="12" cy="8" r="4" />
       <path d="M4 20a8 8 0 0 1 16 0" />
     </svg>
+  );
+}
+
+function ThemeToggle() {
+  const { theme } = useTheme();
+  const isDark = theme === 'dark';
+
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={isDark}
+      aria-label={isDark ? 'Ganti ke mode siang' : 'Ganti ke mode malam'}
+      title={isDark ? 'Mode malam (klik untuk siang)' : 'Mode siang (klik untuk malam)'}
+      className={`theme-toggle ${isDark ? 'is-dark' : ''}`}
+      onClick={() => setThemePref(isDark ? 'light' : 'dark')}
+    >
+      <span className="theme-toggle-thumb" aria-hidden="true" />
+      <span className="theme-toggle-icon is-sun" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+        </svg>
+      </span>
+      <span className="theme-toggle-icon is-moon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+        </svg>
+      </span>
+    </button>
   );
 }

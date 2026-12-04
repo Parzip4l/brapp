@@ -347,7 +347,6 @@ const THEME_OPTIONS: { id: ThemePref; label: string; desc: string }[] = [
 
 function ThemePage() {
   const { pref, theme } = useTheme();
-  const { toast } = useApp();
   const sun = sunTimes(new Date(), -6.2, 106.8);
 
   return (
@@ -366,10 +365,7 @@ function ThemePage() {
                   name="theme"
                   value={o.id}
                   checked={pref === o.id}
-                  onChange={() => {
-                    setThemePref(o.id);
-                    toast(`Tema ${o.label.toLowerCase()} aktif`);
-                  }}
+                  onChange={() => setThemePref(o.id)}
                 />
                 <span>
                   <strong>{o.label}</strong>
