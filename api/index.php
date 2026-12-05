@@ -23,6 +23,7 @@ require __DIR__ . '/routes/achievements.php';
 require __DIR__ . '/routes/checklist.php';
 require __DIR__ . '/routes/checkins.php';
 require __DIR__ . '/routes/passport.php';
+require __DIR__ . '/routes/monitor.php';
 
 $method = $_SERVER['REQUEST_METHOD'];
 $uri    = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
@@ -78,6 +79,8 @@ $routes = [
     ['GET',   '#^/passport/timeline$#',       'passport_timeline'],
     ['GET',   '#^/invite/([A-Za-z0-9]{4,8})$#', 'invite_info'],
     ['GET',   '#^/ice$#',                    'live_ice'],
+    ['GET',   '#^/monitor/tours$#',          'monitor_tours_list'],
+    ['GET',   '#^/monitor/tours/{tour}$#',   'monitor_tour_live'],
 ];
 
 try {

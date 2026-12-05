@@ -10,6 +10,7 @@ import { HistoryPage } from './pages/HistoryPage';
 import { HistoryListPage } from './pages/HistoryListPage';
 import { AchievementsPage } from './pages/AchievementsPage';
 import { PassportPage } from './pages/PassportPage';
+import { MonitorPage } from './pages/MonitorPage';
 import { AchievementUnlockModal } from './components/AchievementUnlockModal';
 import { JoinPage } from './pages/JoinPage';
 
@@ -74,8 +75,11 @@ export function App() {
     const history = path.match(/^\/riwayat\/([a-z0-9]+)$/);
     const achCat = path.match(/^\/pencapaian\/kategori\/([a-z_]+)$/);
     const achDet = path.match(/^\/pencapaian\/([a-z0-9._-]+)$/);
+    const monitorTour = path.match(/^\/monitor\/([a-z0-9]+)$/);
     if (history) page = <HistoryPage key={history[1]} tourId={history[1]} />;
     else if (path === '/riwayat') page = <HistoryListPage />;
+    else if (monitorTour) page = <MonitorPage key={`mon-${monitorTour[1]}`} tourId={monitorTour[1]} />;
+    else if (path === '/monitor') page = <MonitorPage />;
     else if (achCat) page = <AchievementsPage key={`cat-${achCat[1]}`} categoryCode={achCat[1]} />;
     else if (achDet) page = <AchievementsPage key={`ach-${achDet[1]}`} achievementCode={achDet[1]} />;
     else if (path === '/pencapaian') page = <AchievementsPage />;
@@ -92,7 +96,7 @@ export function App() {
   return (
     <Ctx.Provider value={{ user: user as User, setUser, toast }}>
       {page}
-      {user && <AchievementUnlockModal suppress={path.startsWith('/tour/')} />}
+      {user && <AchievementUnlockModal suppress={path.startsWith('/tour/') || path.startsWith('/monitor/')} />}
       <div className="toast-region" role="status" aria-live="polite">
         {toastMsg && <div className="toast">{toastMsg}</div>}
       </div>

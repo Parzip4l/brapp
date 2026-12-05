@@ -8,6 +8,7 @@ export interface User {
   bike_color: string;
   plate: string;
   emergency_phone?: string;
+  can_monitor?: boolean;
   icon_url: string | null;
 }
 
@@ -335,4 +336,31 @@ export interface PassportTimelineItem {
   avg_kmh: number;
   verification_status: string;
   stamps: { label: string; stamp_type: string }[];
+}
+
+export interface MonitorTourItem extends Tour {
+  owner_name: string;
+  active_sos_count: number;
+  tracked_count: number;
+  last_activity_at: number;
+}
+
+export interface MonitorToursResponse {
+  now: number;
+  window: number;
+  summary: {
+    active_tours: number;
+    online_riders: number;
+    active_sos: number;
+  };
+  tours: MonitorTourItem[];
+}
+
+export interface MonitorTourLiveResponse {
+  now: number;
+  tour: Tour & { owner_name: string };
+  ended: boolean;
+  route: TourRoute;
+  members: Member[];
+  alerts: Alert[];
 }

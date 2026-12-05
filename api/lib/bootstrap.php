@@ -129,11 +129,40 @@ function public_user(array $u): array
     ];
 }
 
-/** Data user untuk dirinya sendiri (termasuk kontak darurat pribadi, tidak pernah diekspos ke rider lain). */
+/** Cek apakah akun diizinkan mengakses Mode Monitor (dari DB users.is_monitor atau config monitor_emails). */
+function is_monitor_user(array $u): bool
+{
+    if (!empty($u['is_monitor'])) {
+        return true;
+    }
+    $emails = config('monitor_emails', []);
+    if (is_array($emails) && $emails) {
+        $me = mb_strtolower(trim((string)($u['email'] ?? '')));
+        foreach ($emails as $allowed) {
+            if ($me !== '' && $me === mb_strtolower(trim((string)$allowed))) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+function require_monitor(): int
+{
+    $uid = require_user();
+    $u = find_user($uid);
+    if (!$u || !is_monitor_user($u)) {
+        fail('Akses Mode Monitor tidak diizinkan untuk akun ini.', 403);
+    }
+    return $uid;
+}
+
+/** Data user untuk dirinya sendiri (termasuk kontak darurat pribadi & status monitor, tidak pernah diekspos ke rider lain). */
 function self_user(array $u): array
 {
     return public_user($u) + [
         'emergency_phone' => (string)($u['emergency_phone'] ?? ''),
+        'can_monitor'     => is_monitor_user($u),
     ];
 }
 

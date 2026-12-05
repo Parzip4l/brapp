@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS users (
   bike_color    TEXT NOT NULL DEFAULT '#E0452B',
   plate         TEXT NOT NULL DEFAULT '',
   emergency_phone TEXT NOT NULL DEFAULT '',
+  is_monitor    INTEGER NOT NULL DEFAULT 0,
   icon_url      TEXT NULL,
   created_at    INTEGER NOT NULL
 );

@@ -7,6 +7,8 @@ import type {
   HistoryDetail,
   HistoryPageResult,
   Member,
+  MonitorTourLiveResponse,
+  MonitorToursResponse,
   PassportStamp,
   PassportSummary,
   PassportTimelineItem,
@@ -170,5 +172,10 @@ export const api = {
   },
   passportTimeline: (page = 1, limit = 15) =>
     request<{ timeline: PassportTimelineItem[]; total: number; page: number; total_pages: number }>('GET', `/passport/timeline?page=${page}&limit=${limit}`),
+  monitorTours: (q?: string) => {
+    const qs = q?.trim() ? `?q=${encodeURIComponent(q.trim())}` : '';
+    return request<MonitorToursResponse>('GET', `/monitor/tours${qs}`);
+  },
+  monitorTourLive: (id: TourId) => request<MonitorTourLiveResponse>('GET', `/monitor/tours/${id}`),
   ice: () => request<{ iceServers: RTCIceServer[] }>('GET', '/ice'),
 };

@@ -4,11 +4,12 @@ import { setThemePref, useTheme } from '../lib/theme';
 import { Bike } from './Bike';
 import { NotificationBell } from './NotificationBell';
 
-function useCurrentTab(): 'home' | 'history' | 'achievements' | 'profile' {
-  const read = (): 'home' | 'history' | 'achievements' | 'profile' => {
+function useCurrentTab(): 'home' | 'history' | 'achievements' | 'monitor' | 'profile' {
+  const read = (): 'home' | 'history' | 'achievements' | 'monitor' | 'profile' => {
     const h = location.hash.replace(/^#/, '') || '/';
     if (h.startsWith('/riwayat')) return 'history';
     if (h.startsWith('/pencapaian')) return 'achievements';
+    if (h.startsWith('/monitor')) return 'monitor';
     if (h.startsWith('/profil')) return 'profile';
     return 'home';
   };
@@ -36,6 +37,9 @@ export function Header() {
             <a className={`nav-pill ${tab === 'home' ? 'is-active' : ''}`} href="#/">Beranda</a>
             <a className={`nav-pill ${tab === 'history' ? 'is-active' : ''}`} href="#/riwayat">Riwayat</a>
             <a className={`nav-pill ${tab === 'achievements' ? 'is-active' : ''}`} href="#/pencapaian">Pencapaian</a>
+            {user.can_monitor && (
+              <a className={`nav-pill ${tab === 'monitor' ? 'is-active' : ''}`} href="#/monitor">Monitor</a>
+            )}
             <a className={`me-chip ${tab === 'profile' ? 'is-active' : ''}`} href="#/profil" aria-label="Buka profil">
               <span className="me-chip-bike">
                 <Bike user={user} size={16} />
@@ -48,7 +52,7 @@ export function Header() {
         </div>
       </header>
 
-      <nav className="bottom-nav" aria-label="Navigasi utama">
+      <nav className={`bottom-nav ${user.can_monitor ? 'has-five' : ''}`} aria-label="Navigasi utama">
         <a className={`bottom-nav-item ${tab === 'home' ? 'is-active' : ''}`} href="#/" aria-current={tab === 'home' ? 'page' : undefined}>
           <HomeIcon active={tab === 'home'} />
           <span>Beranda</span>
@@ -61,6 +65,12 @@ export function Header() {
           <TrophyNavIcon active={tab === 'achievements'} />
           <span>Badge</span>
         </a>
+        {user.can_monitor && (
+          <a className={`bottom-nav-item ${tab === 'monitor' ? 'is-active' : ''}`} href="#/monitor" aria-current={tab === 'monitor' ? 'page' : undefined}>
+            <MonitorNavIcon active={tab === 'monitor'} />
+            <span>Monitor</span>
+          </a>
+        )}
         <a className={`bottom-nav-item ${tab === 'profile' ? 'is-active' : ''}`} href="#/profil" aria-current={tab === 'profile' ? 'page' : undefined}>
           <ProfileIcon active={tab === 'profile'} />
           <span>Profil</span>
@@ -101,6 +111,16 @@ function TrophyNavIcon({ active }: { active: boolean }) {
     <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill={active ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z" />
       <path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3" fill="none" />
+    </svg>
+  );
+}
+
+function MonitorNavIcon({ active }: { active: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth={active ? '2.4' : '2'} strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="9" />
+      <circle cx="12" cy="12" r="4" fill={active ? 'currentColor' : 'none'} />
+      <path d="M12 3v3M12 18v3M3 12h3M18 12h3" />
     </svg>
   );
 }

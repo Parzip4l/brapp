@@ -35,4 +35,7 @@ return [
     // Opsional: Cloudflare Realtime TURN. Kredensial sementara dibuat otomatis per sesi.
     'cloudflare_turn_key_id'    => '',
     'cloudflare_turn_api_token' => '',
+
+    // Opsional: daftar email yang diizinkan mengakses Mode Monitor (selain kolom users.is_monitor = 1).
+    'monitor_emails' => [],
 ];

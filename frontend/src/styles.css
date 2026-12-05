@@ -2083,3 +2083,60 @@ img { display: block; }
 }
 .cheat-badge.is-rejected { background: var(--sos-soft); color: var(--sos); }
 .cheat-badge.is-flagged { background: var(--marking-soft); color: var(--ink); border: 1px solid var(--marking); }
+
+/* ---------- Mode Monitor (Live Control Center read-only) ---------- */
+
+.bottom-nav.has-five { grid-template-columns: repeat(5, 1fr); }
+
+.monitor-shell {
+  max-width: 960px; margin: 0 auto;
+  padding: 12px 16px calc(92px + var(--safe-bottom));
+  display: grid; gap: 18px;
+}
+.monitor-head {
+  display: flex; align-items: flex-start; justify-content: space-between;
+  gap: 12px; flex-wrap: wrap;
+}
+.monitor-kicker {
+  display: inline-block; margin-bottom: 4px; padding: 3px 10px; border-radius: 99px;
+  background: var(--marking-soft); border: 1px solid var(--marking);
+  color: var(--ink); font: 700 12px/1.2 var(--font-sign); letter-spacing: .04em;
+}
+.monitor-kpis {
+  margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px;
+}
+.monitor-kpi {
+  padding: 14px 16px; border-radius: var(--r-lg);
+  background: var(--surface); border: 1px solid var(--line);
+}
+.monitor-kpi dt { font-size: 13px; color: var(--muted); }
+.monitor-kpi dd {
+  margin: 4px 0 0; font: 800 30px/1 var(--font-sign); font-variant-numeric: tabular-nums;
+}
+.monitor-kpi dd.is-go { color: var(--go); }
+.monitor-kpi.is-sos { border-color: var(--sos); background: var(--sos-soft); }
+.monitor-kpi.is-sos dd { color: var(--sos); }
+
+.monitor-search input {
+  width: 100%; min-height: 46px; padding: 0 14px; border-radius: var(--r);
+  background: var(--surface); color: var(--ink); border: 1.5px solid var(--line);
+}
+.monitor-search input:focus { outline: none; border-color: var(--ink); }
+
+.active-tour-card.is-sos-card { border-color: var(--sos); box-shadow: 0 0 0 2px rgba(200, 38, 27, .2); }
+.monitor-badge-sos {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 99px;
+  background: var(--sos); color: #fff; font: 800 12px/1.3 var(--font-sign); letter-spacing: .04em;
+}
+
+.monitor-sheet-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  padding: 6px 0 10px; border-bottom: 1px solid var(--line-soft);
+}
+.monitor-pill-ro {
+  display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 99px;
+  background: var(--marking-soft); border: 1px solid var(--marking);
+  color: var(--ink); font: 700 12px/1.2 var(--font-sign);
+}
+.ride.is-monitor .rider.is-selected { background: var(--surface-2); border-radius: var(--r); }
+.monitor-rider-card { z-index: 5; }
