@@ -18,8 +18,8 @@ return [
     // Jumlah maksimal rider per tour. Mode peer-to-peer nyaman untuk 4, maksimal 6.
     'max_members' => 0, // 0 = tanpa batas anggota
 
-    // Rider dianggap online kalau ada polling dalam N detik terakhir.
-    'online_window' => 15,
+    // Rider dianggap online kalau ada polling atau kiriman GPS dalam N detik terakhir.
+    'online_window' => 45,
 
     // Server STUN/TURN untuk WebRTC.
     'ice_servers' => [

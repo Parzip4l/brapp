@@ -28,7 +28,7 @@ function require_member(int $tourId, int $uid): array
 
 function tour_summary(array $t, int $uid): array
 {
-    $window = time() - (int)config('online_window', 15);
+    $window = time() - (int)config('online_window', 45);
     $count  = q('SELECT COUNT(*) FROM tour_members WHERE tour_id = ?', [$t['id']])->fetchColumn();
     $online = q('SELECT COUNT(*) FROM tour_members WHERE tour_id = ? AND last_seen >= ?', [$t['id'], $window])->fetchColumn();
     return [
@@ -139,7 +139,7 @@ function tours_leave(int $tourId): never
 
 function tour_members(int $tourId): array
 {
-    $window = time() - (int)config('online_window', 15);
+    $window = time() - (int)config('online_window', 45);
     $rows = q(
         'SELECT u.*, m.last_seen, m.sid, m.lat, m.lng, m.heading, m.speed, m.pos_at
          FROM tour_members m JOIN users u ON u.id = m.user_id

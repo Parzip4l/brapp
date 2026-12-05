@@ -167,7 +167,7 @@ function MonitorListView() {
 
                     <div className="active-tour-foot">
                       <span className="muted" style={{ fontSize: 13 }}>
-                        Aktivitas {formatAgo(data.now - t.last_activity_at)}
+                        Aktivitas {formatAgo(t.last_activity_at, data.now)}
                       </span>
                       <span className="active-tour-cta" aria-hidden="true">Pantau live ›</span>
                     </div>
@@ -339,7 +339,7 @@ function MonitorLiveView({ tourId }: { tourId: TourId }) {
                   <div className="sos-banner-text">
                     <strong>SOS: {rider?.name ?? `Rider #${a.user_id}`} — {reasonLabel(a.reason)}</strong>
                     <span>
-                      Dikirim {formatAgo(Math.max(0, serverNow - a.created_at))}
+                      Dikirim {formatAgo(a.created_at, serverNow)}
                       {helperNames.length > 0 ? ` · ${helperNames.join(', ')} menuju lokasi` : ' · Belum ada yang merespons'}
                     </span>
                     {lat != null && lng != null && (
@@ -391,7 +391,7 @@ function MonitorLiveView({ tourId }: { tourId: TourId }) {
             </div>
             <div>
               <dt>Update GPS</dt>
-              <dd>{focused.position ? formatAgo(Math.max(0, serverNow - focused.position.at)) : 'Belum ada'}</dd>
+              <dd>{focused.position ? formatAgo(focused.position.at, serverNow) : 'Belum ada'}</dd>
             </div>
           </dl>
         </div>
@@ -424,7 +424,7 @@ function MonitorLiveView({ tourId }: { tourId: TourId }) {
             {sortedMembers.map((m) => {
               const hasPos = Boolean(m.position);
               const isSos = sosSet.has(m.id);
-              const age = m.position ? Math.max(0, serverNow - m.position.at) : null;
+              const neverStarted = !m.online && m.last_seen === 0 && !hasPos;
               return (
                 <li
                   key={m.id}
@@ -438,7 +438,11 @@ function MonitorLiveView({ tourId }: { tourId: TourId }) {
                     </span>
                     <span className="rider-sub">
                       {m.bike_name || 'Motor belum diisi'}
-                      {age !== null ? ` · GPS ${formatAgo(age)}` : ' · Belum ada GPS'}
+                      {m.position
+                        ? ` · GPS ${formatAgo(m.position.at, serverNow)}`
+                        : m.last_seen > 0
+                          ? ` · Aktif ${formatAgo(m.last_seen, serverNow)} (menunggu GPS)`
+                          : ' · Belum tekan Mulai ride'}
                     </span>
                   </span>
                   <span className={`status ${isSos ? 'sos-text' : m.online ? 'status-on' : 'status-off'}`}>
@@ -448,7 +452,9 @@ function MonitorLiveView({ tourId }: { tourId: TourId }) {
                         ? `${formatSpeed(m.position.speed)} km/j`
                         : m.online
                           ? 'Online'
-                          : 'Offline'}
+                          : neverStarted
+                            ? 'Di lobi'
+                            : 'Offline'}
                   </span>
                 </li>
               );

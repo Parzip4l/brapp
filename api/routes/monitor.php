@@ -11,7 +11,7 @@ declare(strict_types=1);
 function monitor_tours_list(): never
 {
     $uid = require_monitor();
-    $window = time() - (int)config('online_window', 15);
+    $window = time() - (int)config('online_window', 45);
     $qText  = trim((string)($_GET['q'] ?? ''));
 
     $sql = 'SELECT t.*, u.name AS owner_name
