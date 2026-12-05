@@ -34,6 +34,7 @@ $routes = [
     ['POST',  '#^/auth/register$#',          'auth_register'],
     ['POST',  '#^/auth/login$#',             'auth_login'],
     ['POST',  '#^/auth/logout$#',            'auth_logout'],
+    ['POST',  '#^/auth/token$#',             'auth_issue_token'],
     ['POST',  '#^/auth/forgot$#',            'auth_forgot'],
     ['POST',  '#^/auth/reset$#',             'auth_reset'],
     ['GET',   '#^/me$#',                     'profile_get'],

@@ -16,7 +16,7 @@ DirectoryIndex index.html index.php
   RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
 
   # Blokir isi repo yang bukan untuk publik
-  RewriteRule ^(\.git|\.github|\.claude|dev|database|node_modules)(/|$) - [F,L]
+  RewriteRule ^(\.git|\.github|\.claude|dev|database|node_modules|mobile)(/|$) - [F,L]
   RewriteRule ^frontend/(?!dist/) - [F,L]
   RewriteRule ^(README\.md|\.cpanel\.yml|\.gitignore|\.htaccess)$ - [F,L]
 

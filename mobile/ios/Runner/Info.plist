@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>CFBundleDisplayName</key>
+	<string>Brendy App</string>
+	<key>CFBundleExecutable</key>
+	<string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleIdentifier</key>
+	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>Brendy App</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>$(FLUTTER_BUILD_NAME)</string>
+	<key>CFBundleSignature</key>
+	<string>????</string>
+	<key>CFBundleVersion</key>
+	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<key>LSRequiresIPhoneOS</key>
+	<true/>
+	<key>UILaunchStoryboardName</key>
+	<string>LaunchScreen</string>
+	<key>UIMainStoryboardFile</key>
+	<string>Main</string>
+	<key>UISupportedInterfaceOrientations</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
+	<key>UISupportedInterfaceOrientations~ipad</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationPortraitUpsideDown</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
+	<key>CADisableMinimumFrameDurationOnPhone</key>
+	<true/>
+	<key>UIApplicationSupportsIndirectInputEvents</key>
+	<true/>
+
+	<!-- Izin Lokasi (Termasuk Background Lock Screen untuk Tracking Rombongan & SOS) -->
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Brendy App memerlukan akses lokasi untuk menampilkan posisimu di peta rombongan, merekam rute touring, dan mengirim koordinat saat SOS.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Izinkan lokasi "Selalu" agar posisimu tetap terpantau rombongan dan rute touring tetap terekam meskipun layar iPhone dikunci atau masuk saku.</string>
+
+	<!-- Izin Mikrofon (Intercom Suara Rombongan) & Foto (Upload Ikon Motor / Simpan Story) -->
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Brendy App memerlukan akses mikrofon untuk fitur intercom suara langsung bersama rombongan touring.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Brendy App memerlukan akses galeri foto untuk memilih gambar ikon motor profilmu.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Brendy App memerlukan akses menyimpan kartu Story touring dan achievement ke galeri fotomu.</string>
+	<key>NSMotionUsageDescription</key>
+	<string>Brendy App menggunakan sensor gerak untuk memverifikasi perjalanan touring asli.</string>
+
+	<!-- Background Modes agar tetap aktif saat lock screen -->
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+		<string>audio</string>
+		<string>fetch</string>
+	</array>
+
+	<!-- Skema aplikasi eksternal (SMS SOS, WhatsApp, Google Maps) -->
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>whatsapp</string>
+		<string>sms</string>
+		<string>tel</string>
+		<string>comgooglemaps</string>
+	</array>
+</dict>
+</plist>

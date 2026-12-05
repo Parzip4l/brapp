@@ -283,3 +283,13 @@ CREATE TABLE IF NOT EXISTS passport_stamps (
   UNIQUE (user_id, stamp_key)
 );
 CREATE INDEX IF NOT EXISTS idx_stamp_user ON passport_stamps (user_id, last_visit_at);
+
+CREATE TABLE IF NOT EXISTS user_tokens (
+  token_hash   TEXT PRIMARY KEY,
+  user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  device_name  TEXT    NOT NULL DEFAULT 'mobile',
+  created_at   INTEGER NOT NULL,
+  last_used_at INTEGER NOT NULL,
+  expires_at   INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_ut_user ON user_tokens (user_id);

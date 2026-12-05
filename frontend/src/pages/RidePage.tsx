@@ -16,6 +16,7 @@ import { inviteLink } from '../lib/invite';
 import { buildTourShareFromLobby } from '../lib/storyCard';
 import { AlertModal, AlertStrip, MySosBanner, SosButton, SosSheet, type AlertView } from '../components/Sos';
 import { playAlarm, smsLink } from '../lib/sos';
+import { nativeStartRide, nativeStopRide } from '../lib/nativeBridge';
 import {
   clearPendingSos,
   enqueuePosition,
@@ -521,6 +522,7 @@ function LiveRide({ tour, route, initialMembers, onEnd }: { tour: Tour; route: T
         setGpsError('Browser ini tidak mendukung GPS.');
       }
       await requestWake();
+      void nativeStartRide(tour.id, tour.name);
       document.addEventListener('visibilitychange', onVisible);
     })();
 
@@ -535,6 +537,7 @@ function LiveRide({ tour, route, initialMembers, onEnd }: { tour: Tour; route: T
 
     return () => {
       cancelled = true;
+      void nativeStopRide();
       clearInterval(clock);
       removeEventListener('online', onOnline);
       t.stop();

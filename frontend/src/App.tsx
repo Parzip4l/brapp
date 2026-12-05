@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { api, ApiError } from './lib/api';
+import { isNativeApp, nativeSyncAuth } from './lib/nativeBridge';
 import type { User } from './lib/types';
 import { AuthPage } from './pages/AuthPage';
 import { HomePage } from './pages/HomePage';
@@ -51,6 +52,28 @@ export function App() {
       .then((r) => setUser(r.user))
       .catch((e) => setUser(e instanceof ApiError && e.status === 401 ? null : null));
   }, []);
+
+  // Sinkronkan Bearer token ke aplikasi Flutter native agar Background GPS tetap aktif di lock screen.
+  useEffect(() => {
+    if (!isNativeApp() || user === undefined) return;
+    if (!user) {
+      sessionStorage.removeItem('brapp_native_token');
+      void nativeSyncAuth(null);
+      return;
+    }
+    const cached = sessionStorage.getItem('brapp_native_token');
+    if (cached) {
+      void nativeSyncAuth(cached, user.name);
+      return;
+    }
+    api
+      .issueToken('flutter-app')
+      .then((r) => {
+        sessionStorage.setItem('brapp_native_token', r.token);
+        void nativeSyncAuth(r.token, user.name);
+      })
+      .catch(() => {});
+  }, [user]);
 
   const toast = useCallback((message: string) => {
     setToastMsg(message);

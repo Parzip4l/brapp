@@ -100,9 +100,48 @@ function start_session(): void
     session_start();
 }
 
+function bearer_token(): ?string
+{
+    $hdr = (string)($_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '');
+    if ($hdr === '' && function_exists('getallheaders')) {
+        foreach (getallheaders() as $k => $v) {
+            if (strtolower((string)$k) === 'authorization') {
+                $hdr = (string)$v;
+                break;
+            }
+        }
+    }
+    if (preg_match('/^Bearer\s+([A-Za-z0-9._-]{32,128})$/i', trim($hdr), $m)) {
+        return $m[1];
+    }
+    $alt = trim((string)($_SERVER['HTTP_X_BRAPP_TOKEN'] ?? ''));
+    if (preg_match('/^[A-Za-z0-9._-]{32,128}$/', $alt)) {
+        return $alt;
+    }
+    return null;
+}
+
 function current_user_id(): ?int
 {
-    return isset($_SESSION['uid']) ? (int)$_SESSION['uid'] : null;
+    if (isset($_SESSION['uid'])) {
+        return (int)$_SESSION['uid'];
+    }
+    $tok = bearer_token();
+    if ($tok === null) {
+        return null;
+    }
+    try {
+        $hash = hash('sha256', $tok);
+        $now  = time();
+        $row  = q('SELECT user_id, expires_at FROM user_tokens WHERE token_hash = ?', [$hash])->fetch();
+        if (!$row || (int)$row['expires_at'] < $now) {
+            return null;
+        }
+        q('UPDATE user_tokens SET last_used_at = ? WHERE token_hash = ?', [$now, $hash]);
+        return (int)$row['user_id'];
+    } catch (Throwable) {
+        return null;
+    }
 }
 
 function require_user(): int

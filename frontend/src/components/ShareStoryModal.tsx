@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../App';
+import { isNativeApp, nativeSharePng } from '../lib/nativeBridge';
 import {
   canNativeShareFile,
   downloadCanvasPng,
@@ -61,6 +62,13 @@ export function ShareStoryModal({
     if (!canvas || busy) return;
     setBusy(true);
     try {
+      if (isNativeApp()) {
+        const ok = await nativeSharePng(canvas.toDataURL('image/png'), fileBase, payload.shareText);
+        if (ok) {
+          toast('Siap dibagikan ke Story');
+          return;
+        }
+      }
       const res = await shareCanvasNative(canvas, fileBase, shareTitle, payload.shareText);
       if (res === 'shared') {
         toast('Siap dibagikan ke Story');
@@ -78,6 +86,10 @@ export function ShareStoryModal({
     if (!canvas || busy) return;
     setBusy(true);
     try {
+      if (isNativeApp()) {
+        const ok = await nativeSharePng(canvas.toDataURL('image/png'), fileBase, payload.shareText);
+        if (ok) return;
+      }
       // Di HP (Android/iOS), native share file paling cepat untuk kirim PNG langsung ke Status / Chat WhatsApp
       if (supportsFileShare) {
         const res = await shareCanvasNative(canvas, fileBase, shareTitle, payload.shareText);

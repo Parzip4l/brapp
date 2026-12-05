@@ -64,6 +64,8 @@ export const api = {
   logout: () => request<{ ok: true }>('POST', '/auth/logout', {}),
   resetPassword: (email: string, password: string) =>
     request<{ user: User }>('POST', '/auth/reset', { email, password }),
+  issueToken: (device = 'flutter') =>
+    request<{ token: string; expires_at: number }>('POST', '/auth/token', { device }),
 
   me: () => request<{ user: User }>('GET', '/me'),
   myStats: () => request<{ stats: ProfileStats }>('GET', '/me/stats'),

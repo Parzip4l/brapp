@@ -49,9 +49,36 @@ function auth_login(): never
 
 function auth_logout(): never
 {
+    $tok = bearer_token();
+    if ($tok !== null) {
+        try {
+            q('DELETE FROM user_tokens WHERE token_hash = ?', [hash('sha256', $tok)]);
+        } catch (Throwable) {
+            /* abaikan jika tabel belum dimigrasi */
+        }
+    }
     $_SESSION = [];
     session_destroy();
     json_out(['ok' => true]);
+}
+
+/** Terbitkan token Bearer 90 hari bagi klien mobile (untuk background GPS saat lock screen). */
+function auth_issue_token(): never
+{
+    $uid = require_user();
+    $in  = body();
+    $dev = mb_substr(trim((string)($in['device'] ?? 'mobile')), 0, 80) ?: 'mobile';
+    $raw = bin2hex(random_bytes(32));
+    $now = time();
+    $exp = $now + 90 * 86400;
+
+    q('DELETE FROM user_tokens WHERE user_id = ? AND expires_at < ?', [$uid, $now]);
+    q(
+        'INSERT INTO user_tokens (token_hash, user_id, device_name, created_at, last_used_at, expires_at)
+         VALUES (?, ?, ?, ?, ?, ?)',
+        [hash('sha256', $raw), $uid, $dev, $now, $now, $exp]
+    );
+    json_out(['token' => $raw, 'expires_at' => $exp]);
 }
 
 function auth_forgot(): never
