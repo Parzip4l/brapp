@@ -17,6 +17,7 @@ export function HistoryListPage() {
   const [error, setError] = useState<string | null>(null);
   const [sharePayload, setSharePayload] = useState<SharePayload | null>(null);
   const [sharingId, setSharingId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   async function openShare(tourId: string) {
     if (sharingId) return;
@@ -28,6 +29,26 @@ export function HistoryListPage() {
       toast((e as Error).message || 'Gagal menyiapkan kartu Story');
     } finally {
       setSharingId(null);
+    }
+  }
+
+  async function removeHistory(tourId: string, name: string) {
+    if (deletingId) return;
+    if (!confirm(`Hapus "${name}" dari riwayat touring kamu?`)) return;
+    setDeletingId(tourId);
+    try {
+      await api.deleteHistory(tourId);
+      toast('Riwayat touring dihapus');
+      setData((cur) => {
+        if (!cur) return cur;
+        const tours = cur.tours.filter((t) => t.id !== tourId);
+        const total = Math.max(0, cur.total - 1);
+        return { ...cur, tours, total, total_pages: Math.max(1, Math.ceil(total / PER_PAGE)) };
+      });
+    } catch (e) {
+      toast((e as Error).message || 'Gagal menghapus riwayat');
+    } finally {
+      setDeletingId(null);
     }
   }
 
@@ -117,6 +138,16 @@ export function HistoryListPage() {
                   >
                     <ShareIcon size={17} />
                   </button>
+                  <button
+                    type="button"
+                    className="tour-delete-btn"
+                    onClick={() => removeHistory(h.id, h.name)}
+                    disabled={deletingId === h.id}
+                    aria-label={`Hapus riwayat ${h.name}`}
+                    title="Hapus riwayat touring"
+                  >
+                    <TrashIcon />
+                  </button>
                 </li>
               ))}
             </ul>
@@ -142,5 +173,15 @@ export function HistoryListPage() {
         )}
       </main>
     </div>
+  );
+}
+
+function TrashIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <polyline points="3 6 5 6 21 6" />
+      <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+      <path d="M10 11v6M14 11v6M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+    </svg>
   );
 }

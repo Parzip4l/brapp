@@ -63,6 +63,7 @@ $routes = [
     ['POST',  '#^/tours/{tour}/finish$#',     'tours_finish'],
     ['GET',   '#^/history$#',                'history_list'],
     ['GET',   '#^/history/{tour}$#',          'history_show'],
+    ['DELETE','#^/history/{tour}$#',          'history_delete'],
     ['GET',   '#^/achievements/summary$#',    'achievements_summary'],
     ['GET',   '#^/achievements$#',            'achievements_list'],
     ['GET',   '#^/achievements/xp$#',         'achievements_xp_history'],

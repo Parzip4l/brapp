@@ -165,6 +165,50 @@ function history_show(int $tourId): never
     ]);
 }
 
+/**
+ * Hapus riwayat touring dari akun rider yang meminta.
+ * - Menghapus catatan tour_members, tour_results, dan sisa positions milik rider ini.
+ * - Jika tidak ada anggota lain tersisa di tour tersebut, menghapus baris tours (beserta stops/alerts/dues via CASCADE).
+ * - Jika masih ada anggota lain dan pemilik tour yang menghapus, kepemilikan dipindahkan ke anggota terlama yang tersisa
+ *   supaya riwayat teman satu rombongan tidak ikut hilang.
+ */
+function history_delete(int $tourId): never
+{
+    $uid  = require_user();
+    $tour = require_member($tourId, $uid);
+    if ($tour['ended_at'] === null) {
+        fail('Tour ini masih aktif. Selesaikan atau keluar dari tour terlebih dahulu.', 409);
+    }
+
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        q('DELETE FROM tour_results WHERE tour_id = ? AND user_id = ?', [$tourId, $uid]);
+        q('DELETE FROM positions WHERE tour_id = ? AND user_id = ?', [$tourId, $uid]);
+        q('DELETE FROM tour_members WHERE tour_id = ? AND user_id = ?', [$tourId, $uid]);
+
+        $nextOwner = q(
+            'SELECT user_id FROM tour_members WHERE tour_id = ? ORDER BY joined_at ASC LIMIT 1',
+            [$tourId]
+        )->fetchColumn();
+
+        if ($nextOwner === false) {
+            q('DELETE FROM positions WHERE tour_id = ?', [$tourId]);
+            q('DELETE FROM signals WHERE tour_id = ?', [$tourId]);
+            q('DELETE FROM tours WHERE id = ?', [$tourId]);
+        } elseif ((int)$tour['owner_id'] === $uid) {
+            q('UPDATE tours SET owner_id = ? WHERE id = ?', [(int)$nextOwner, $tourId]);
+        }
+
+        $pdo->commit();
+    } catch (Throwable $e) {
+        $pdo->rollBack();
+        throw $e;
+    }
+
+    json_out(['ok' => true]);
+}
+
 function haversine(float $lat1, float $lng1, float $lat2, float $lng2): float
 {
     $r = deg2rad(1);

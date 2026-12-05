@@ -16,6 +16,23 @@ export function HomePage() {
   const [historyTotal, setHistoryTotal] = useState(0);
   const [sharePayload, setSharePayload] = useState<SharePayload | null>(null);
   const [sharingId, setSharingId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  async function removeHistoryTour(id: string, name: string) {
+    if (deletingId) return;
+    if (!confirm(`Hapus "${name}" dari riwayat touring kamu?`)) return;
+    setDeletingId(id);
+    try {
+      await api.deleteHistory(id);
+      toast('Riwayat touring dihapus');
+      setHistory((cur) => cur.filter((x) => x.id !== id));
+      setHistoryTotal((n) => Math.max(0, n - 1));
+    } catch (e) {
+      toast((e as Error).message || 'Gagal menghapus riwayat');
+    } finally {
+      setDeletingId(null);
+    }
+  }
 
   async function shareActiveTour(t: Tour) {
     if (sharingId) return;
@@ -191,6 +208,20 @@ export function HomePage() {
                           title="Bagikan Story (WA / IG)"
                         >
                           <ShareIcon size={17} />
+                        </button>
+                        <button
+                          type="button"
+                          className="tour-delete-btn"
+                          onClick={() => removeHistoryTour(h.id, h.name)}
+                          disabled={deletingId === h.id}
+                          aria-label={`Hapus riwayat ${h.name}`}
+                          title="Hapus riwayat touring"
+                        >
+                          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <polyline points="3 6 5 6 21 6" />
+                            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                            <path d="M10 11v6M14 11v6M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+                          </svg>
                         </button>
                       </li>
                     ))}

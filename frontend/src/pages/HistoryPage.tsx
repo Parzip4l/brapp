@@ -1,6 +1,6 @@
 import maplibregl from 'maplibre-gl';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useApp } from '../App';
+import { navigate, useApp } from '../App';
 import { Bike, Plate } from '../components/Bike';
 import { Header } from '../components/Header';
 import { ShareIcon, ShareStoryModal } from '../components/ShareStoryModal';
@@ -14,11 +14,28 @@ import { useTheme } from '../lib/theme';
 import type { HistoryDetail, RiderResult } from '../lib/types';
 
 export function HistoryPage({ tourId }: { tourId: string }) {
-  const { user } = useApp();
+  const { user, toast } = useApp();
   const [data, setData] = useState<HistoryDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [focus, setFocus] = useState<number | null>(null);
   const [shareOpen, setShareOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  async function removeHistory() {
+    if (!data || deleting) return;
+    if (!confirm(`Hapus "${data.tour.name}" dari riwayat touring kamu? Data jejak & statistikmu untuk tour ini akan dihapus.`)) {
+      return;
+    }
+    setDeleting(true);
+    try {
+      await api.deleteHistory(tourId);
+      toast('Riwayat touring dihapus');
+      navigate('/riwayat');
+    } catch (e) {
+      toast((e as Error).message || 'Gagal menghapus riwayat');
+      setDeleting(false);
+    }
+  }
 
   useEffect(() => {
     api.historyDetail(tourId).then(setData).catch((e) => setError(e.message));
@@ -55,10 +72,20 @@ export function HistoryPage({ tourId }: { tourId: string }) {
         <header className="history-head">
           <div className="history-head-row">
             <h1 className="page-title">{tour.name}</h1>
-            <button type="button" className="btn btn-primary btn-sm share-trigger" onClick={() => setShareOpen(true)}>
-              <ShareIcon size={16} />
-              Bagikan Story
-            </button>
+            <div className="history-head-actions">
+              <button type="button" className="btn btn-primary btn-sm share-trigger" onClick={() => setShareOpen(true)}>
+                <ShareIcon size={16} />
+                Bagikan Story
+              </button>
+              <button
+                type="button"
+                className="btn btn-quiet btn-sm btn-danger-quiet"
+                disabled={deleting}
+                onClick={removeHistory}
+              >
+                {deleting ? 'Menghapus…' : 'Hapus'}
+              </button>
+            </div>
           </div>
           <p className="muted">
             {formatDay(start)}, {formatClock(start)} sampai {formatDay(end) === formatDay(start) ? '' : `${formatDay(end)}, `}

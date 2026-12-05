@@ -183,14 +183,18 @@ export function buildAchievementShare(
   extra?: { rankLabel?: string; unlockedRatio?: string },
 ): AchievementSharePayload {
   const dateLabel = achievement.unlocked_at ? formatDay(achievement.unlocked_at) : 'Brendy Achievement';
-  const progressStr =
+  const rawProgress =
     achievement.unit_divisor > 1
       ? `${(achievement.current_value / achievement.unit_divisor).toFixed(1).replace('.', ',')} ${achievement.unit}`.trim()
       : `${numFmt.format(Math.round(achievement.current_value))} ${achievement.unit}`.trim();
+  const progressStr =
+    achievement.unit === '' && achievement.target <= 1
+      ? 'TERCAPAI ✓'
+      : rawProgress || 'TERCAPAI ✓';
 
   const stats: { label: string; value: string; gold?: boolean }[] = [
-    { label: 'CAPAIAN', value: progressStr || 'Tercapai', gold: true },
-    { label: 'REWARD', value: `+${numFmt.format(achievement.xp)} XP` },
+    { label: 'CAPAIAN', value: progressStr, gold: true },
+    { label: 'KELANGKAAN', value: achievement.rarity.toUpperCase() },
     { label: 'DIBUKA', value: achievement.unlocked_at ? formatShortDate(achievement.unlocked_at) : 'Aktif' },
   ];
 
@@ -1018,131 +1022,297 @@ function drawAchievementMainCard(
   const darkSurface = isDark || isSticker;
   const a = p.achievement;
 
-  drawGlassCard(ctx, x, y, w, h, darkSurface, isSticker ? 0.86 : 0.74, hexAlpha(a.color, darkSurface ? 0.45 : 0.55));
+  // Kartu utama semi-transparan dengan border tegas
+  drawGlassCard(
+    ctx,
+    x,
+    y,
+    w,
+    h,
+    darkSurface,
+    isSticker ? 0.88 : 0.82,
+    hexAlpha(a.color, darkSurface ? 0.48 : 0.6),
+  );
 
+  const pad = isTall ? 38 : 26;
+  const ix = x + pad;
+  const iw = w - pad * 2;
   const cx = x + w / 2;
-  const pad = isTall ? 46 : 30;
-  let cy = y + pad;
 
-  // Baris Tag Tier & Kategori
-  const tierText = `${a.tier.toUpperCase()} TIER · ${a.rarity.toUpperCase()}`;
-  ctx.font = `800 ${isTall ? 22 : 17}px "Barlow Semi Condensed", system-ui, sans-serif`;
-  const pillW = ctx.measureText(tierText).width + 44;
-  const pillH = isTall ? 42 : 34;
-  roundRect(ctx, cx - pillW / 2, cy, pillW, pillH, pillH / 2);
-  ctx.fillStyle = hexAlpha(a.color, darkSurface ? 0.2 : 0.16);
-  ctx.fill();
-  ctx.strokeStyle = hexAlpha(a.color, 0.6);
-  ctx.lineWidth = 1.8;
+  // Hitung proporsi vertikal agar 100% tinggi kartu terisi padat, modern, TANPA white space kosong
+  const sealH = isTall ? 56 : 0;
+  const statsH = isTall ? 136 : 86;
+  const xpBandH = isTall ? 170 : 106;
+  const gap = isTall ? 24 : 14;
+  const textBlockH = isTall ? 228 : 136;
+  const reservedBottom = textBlockH + gap + xpBandH + gap + statsH + (sealH > 0 ? gap + sealH : 0) + pad * 2;
+  const stageH = Math.max(isTall ? 490 : 250, h - reservedBottom);
+
+  // ---------- 1. HERO EMBLEM STAGE (aspal gelap bertekstur radar & glow tier) ----------
+  const stageY = y + pad;
+  ctx.save();
+  roundRect(ctx, ix, stageY, iw, stageH, 28);
+  ctx.clip();
+
+  // Gradien aspal gelap + glow warna tier
+  const stGrad = ctx.createLinearGradient(ix, stageY, ix + iw, stageY + stageH);
+  stGrad.addColorStop(0, '#13171C');
+  stGrad.addColorStop(0.5, '#1B2027');
+  stGrad.addColorStop(1, '#101318');
+  ctx.fillStyle = stGrad;
+  ctx.fillRect(ix, stageY, iw, stageH);
+
+  // Grid kotak-kotak halus di dalam stage
+  const gStep = 40;
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let gx = ix + gStep; gx < ix + iw; gx += gStep) {
+    ctx.moveTo(gx, stageY);
+    ctx.lineTo(gx, stageY + stageH);
+  }
+  for (let gy = stageY + gStep; gy < stageY + stageH; gy += gStep) {
+    ctx.moveTo(ix, gy);
+    ctx.lineTo(ix + iw, gy);
+  }
   ctx.stroke();
-  ctx.fillStyle = darkSurface ? '#F5C400' : '#15181B';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(tierText, cx, cy + pillH / 2 + 1);
-  ctx.textBaseline = 'alphabetic';
-  cy += pillH + (isTall ? 38 : 22);
 
-  // Stage Halo + BadgeIcon Vektor Asli
-  const stageR = isTall ? 182 : 112;
-  const badgeCy = cy + stageR;
+  // Garis aksen warna tier di tepi atas stage
+  ctx.fillStyle = a.color;
+  ctx.fillRect(ix, stageY, iw, 8);
 
-  const halo = ctx.createRadialGradient(cx, badgeCy, 20, cx, badgeCy, stageR);
-  halo.addColorStop(0, hexAlpha(a.color, darkSurface ? 0.28 : 0.22));
-  halo.addColorStop(0.6, hexAlpha(a.color, 0.06));
+  const badgeCy = stageY + stageH * 0.52;
+  const stageR = Math.min(iw * 0.34, stageH * (isTall ? 0.37 : 0.36));
+
+  // Cahaya radial besar + sinar sunburst halus di belakang emblem
+  const halo = ctx.createRadialGradient(cx, badgeCy, 16, cx, badgeCy, stageR * 1.45);
+  halo.addColorStop(0, hexAlpha(a.color, 0.36));
+  halo.addColorStop(0.55, hexAlpha(a.color, 0.1));
   halo.addColorStop(1, hexAlpha(a.color, 0));
   ctx.fillStyle = halo;
-  ctx.beginPath();
-  ctx.arc(cx, badgeCy, stageR, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.fillRect(ix, stageY, iw, stageH);
 
+  // Sinar radial halus (16 garis) khas rambu/kompas
   ctx.save();
-  ctx.setLineDash([8, 8]);
+  ctx.translate(cx, badgeCy);
+  ctx.strokeStyle = hexAlpha(a.color, 0.12);
+  ctx.lineWidth = 2;
+  for (let r = 0; r < 16; r++) {
+    const ang = (r * Math.PI) / 8;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(ang) * (stageR * 0.72), Math.sin(ang) * (stageR * 0.72));
+    ctx.lineTo(Math.cos(ang) * (stageR * 1.38), Math.sin(ang) * (stageR * 1.38));
+    ctx.stroke();
+  }
+  // Tick marks kompas 360° (36 garis)
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+  for (let t = 0; t < 36; t++) {
+    const ang = (t * Math.PI) / 18;
+    const major = t % 3 === 0;
+    const r0 = stageR * (major ? 0.94 : 0.98);
+    const r1 = stageR * 1.05;
+    ctx.lineWidth = major ? 2.4 : 1.2;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(ang) * r0, Math.sin(ang) * r0);
+    ctx.lineTo(Math.cos(ang) * r1, Math.sin(ang) * r1);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // Cincin putus-putus warna tier + dasar gelap emblem
+  ctx.save();
+  ctx.setLineDash([10, 8]);
   ctx.beginPath();
-  ctx.arc(cx, badgeCy, stageR - 4, 0, Math.PI * 2);
+  ctx.arc(cx, badgeCy, stageR * 0.88, 0, Math.PI * 2);
+  ctx.strokeStyle = hexAlpha(a.color, 0.65);
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.beginPath();
+  ctx.arc(cx, badgeCy, stageR * 0.76, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(13, 16, 20, 0.72)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Gambar BadgeIcon vektor besar
+  drawBadgeEmblem(ctx, cx, badgeCy, stageR * 1.36, a.tier, a.color, a.symbol);
+
+  // Header kiri & kanan di dalam stage (Kode badge + Tier pill)
+  const topPillY = stageY + (isTall ? 26 : 18);
+  ctx.font = `700 ${isTall ? 18 : 14}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(`#${a.code.toUpperCase()}`, ix + 24, topPillY + 18);
+
+  const tierText = a.tier === 'special' ? '★ SPECIAL EDITION' : `${a.tier.toUpperCase()} TIER · ${a.rarity.toUpperCase()}`;
+  ctx.font = `800 ${isTall ? 19 : 15}px "Barlow Semi Condensed", system-ui, sans-serif`;
+  const tPillW = ctx.measureText(tierText).width + 32;
+  const tPillH = isTall ? 36 : 28;
+  roundRect(ctx, ix + iw - 24 - tPillW, topPillY, tPillW, tPillH, tPillH / 2);
+  ctx.fillStyle = hexAlpha(a.color, 0.22);
+  ctx.fill();
+  ctx.strokeStyle = hexAlpha(a.color, 0.75);
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+  ctx.fillStyle = '#FFFFFF';
+  ctx.textAlign = 'center';
+  ctx.fillText(tierText, ix + iw - 24 - tPillW / 2, topPillY + tPillH / 2 + 1);
+
+  // Label bawah di dalam stage
+  ctx.font = `700 ${isTall ? 19 : 14}px "Barlow Semi Condensed", system-ui, sans-serif`;
+  ctx.fillStyle = '#6CE0A2';
+  ctx.textAlign = 'center';
+  ctx.fillText('● TERVERIFIKASI GPS · BRENDY GARAGE', cx, stageY + stageH - (isTall ? 26 : 16));
+  ctx.textBaseline = 'alphabetic';
+  ctx.restore();
+
+  roundRect(ctx, ix, stageY, iw, stageH, 28);
   ctx.strokeStyle = hexAlpha(a.color, 0.45);
   ctx.lineWidth = 2;
   ctx.stroke();
-  ctx.restore();
 
-  ctx.beginPath();
-  ctx.arc(cx, badgeCy, stageR * 0.78, 0, Math.PI * 2);
-  ctx.fillStyle = darkSurface ? 'rgba(14, 17, 21, 0.62)' : 'rgba(255, 255, 255, 0.78)';
-  ctx.fill();
-  ctx.strokeStyle = darkSurface ? 'rgba(255,255,255,0.12)' : 'rgba(21,24,27,0.12)';
-  ctx.lineWidth = 2;
-  ctx.stroke();
+  // ---------- 2. JUDUL & DESKRIPSI (Dipusatkan vertikal di antara Stage & XP Band) ----------
+  const xpY = y + h - pad - (sealH > 0 ? sealH + gap : 0) - statsH - gap - xpBandH;
+  const titleSize = isTall ? 78 : 48;
+  const descSize = isTall ? 31 : 21;
+  ctx.font = `800 ${titleSize}px "Barlow Semi Condensed", system-ui, sans-serif`;
+  const titleLines = wrapLines(ctx, a.name, iw - 20, 2);
+  ctx.font = `500 ${descSize}px "Barlow", system-ui, sans-serif`;
+  const descLines = wrapLines(ctx, a.description, iw - 36, 2);
 
-  drawBadgeEmblem(ctx, cx, badgeCy, stageR * 1.38, a.tier, a.color, a.symbol);
+  const barGapTop = isTall ? 26 : 16;
+  const barGapBot = isTall ? 40 : 26;
+  const totalTextH =
+    titleLines.length * (titleSize * 0.96) +
+    barGapTop +
+    6 +
+    barGapBot +
+    (descLines.length - 1) * (descSize * 1.34);
 
-  cy = badgeCy + stageR + (isTall ? 52 : 34);
+  const slotTop = stageY + stageH;
+  const slotH = Math.max(0, xpY - slotTop);
+  let cy = slotTop + Math.max(isTall ? 26 : 14, (slotH - totalTextH) / 2);
 
-  // Judul Achievement
-  const titleSize = isTall ? 74 : 50;
   ctx.textAlign = 'center';
   ctx.fillStyle = darkSurface ? '#FFFFFF' : '#15181B';
   ctx.font = `800 ${titleSize}px "Barlow Semi Condensed", system-ui, sans-serif`;
-  const titleLines = wrapLines(ctx, a.name, w - pad * 2, 2);
   for (const line of titleLines) {
+    cy += titleSize * 0.92;
     ctx.fillText(line, cx, cy);
-    cy += titleSize * 1.05;
   }
 
-  // Deskripsi
-  cy += isTall ? 4 : 0;
-  const descSize = isTall ? 30 : 22;
-  ctx.fillStyle = darkSurface ? '#B7C0CA' : '#4B535C';
-  ctx.font = `500 ${descSize}px "Barlow", system-ui, sans-serif`;
-  const descLines = wrapLines(ctx, a.description, w - pad * 2.4, isTall ? 3 : 2);
-  for (const line of descLines) {
-    ctx.fillText(line, cx, cy);
-    cy += descSize * 1.38;
-  }
-
-  // Pill XP kuning marka
-  cy += isTall ? 20 : 12;
-  const xpText = `+${numFmt.format(a.xp)} XP`;
-  const xpW = isTall ? 260 : 210;
-  const xpH = isTall ? 68 : 50;
-  ctx.save();
-  ctx.shadowColor = 'rgba(245, 196, 0, 0.35)';
-  ctx.shadowBlur = 24;
-  roundRect(ctx, cx - xpW / 2, cy, xpW, xpH, xpH / 2);
+  // Garis aksen kuning marka di bawah judul (cukup ruang untuk descender g/y/p)
+  cy += barGapTop;
+  roundRect(ctx, cx - 44, cy, 88, 6, 3);
   ctx.fillStyle = '#F5C400';
   ctx.fill();
-  ctx.restore();
-  ctx.fillStyle = '#15181B';
-  ctx.font = `800 ${isTall ? 36 : 27}px "Barlow Semi Condensed", system-ui, sans-serif`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(xpText, cx, cy + xpH / 2 + 1);
-  ctx.textBaseline = 'alphabetic';
+  cy += 6 + barGapBot;
 
-  // 3 kotak statistik mini di bawah (khusus Story 9:16 atau jika cukup ruang)
+  // Deskripsi
+  ctx.fillStyle = darkSurface ? '#C0C8D2' : '#4B535C';
+  ctx.font = `500 ${descSize}px "Barlow", system-ui, sans-serif`;
+  for (const line of descLines) {
+    ctx.fillText(line, cx, cy);
+    cy += descSize * 1.34;
+  }
+
+  // ---------- 3. FULL-WIDTH XP & PROGRESS BANNER ----------
+  roundRect(ctx, ix, xpY, iw, xpBandH, 24);
+  if (darkSurface) {
+    const xg = ctx.createLinearGradient(ix, xpY, ix + iw, xpY + xpBandH);
+    xg.addColorStop(0, 'rgba(245, 196, 0, 0.2)');
+    xg.addColorStop(1, 'rgba(245, 196, 0, 0.05)');
+    ctx.fillStyle = xg;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(245, 196, 0, 0.55)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  } else {
+    ctx.fillStyle = '#23272C';
+    ctx.fill();
+  }
+
+  // Kiri: Reward XP besar
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#F5C400';
+  ctx.font = `700 ${isTall ? 20 : 15}px "Barlow Semi Condensed", system-ui, sans-serif`;
+  ctx.fillText('REWARD PENCAPAIAN', ix + 28, xpY + (isTall ? 44 : 30));
+
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = `800 ${isTall ? 72 : 48}px "Barlow Semi Condensed", system-ui, sans-serif`;
+  ctx.fillText(`+${numFmt.format(a.xp)} XP`, ix + 28, xpY + (isTall ? 124 : 82));
+
+  // Kanan: 100% Tercapai + Progress Bar Penuh
+  const barW = iw * 0.42;
+  const barX = ix + iw - 28 - barW;
+  const barY = xpY + (isTall ? 94 : 62);
+  const barH = isTall ? 18 : 13;
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#6CE0A2';
+  ctx.font = `800 ${isTall ? 26 : 18}px "Barlow Semi Condensed", system-ui, sans-serif`;
+  ctx.fillText('100% TERCAPAI ✓', ix + iw - 28, barY - (isTall ? 18 : 12));
+
+  roundRect(ctx, barX, barY, barW, barH, barH / 2);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+  ctx.fill();
+  roundRect(ctx, barX, barY, barW, barH, barH / 2);
+  ctx.fillStyle = a.color;
+  ctx.fill();
+
+  ctx.fillStyle = '#9BA5B0';
+  ctx.font = `600 ${isTall ? 18 : 13}px "Barlow", system-ui, sans-serif`;
+  ctx.fillText(p.riderSub || 'Tercatat di Digital Touring Passport', ix + iw - 28, barY + barH + (isTall ? 28 : 18));
+
+  // ---------- 4. 3 KOTAK STATISTIK PENUH ----------
   const stats = p.stats ?? [];
-  const miniH = isTall ? 118 : 82;
-  const miniY = y + h - pad - miniH;
-  if (stats.length > 0 && miniY > cy + xpH + 22) {
-    const gap = 16;
-    const iw = w - pad * 2;
-    const cw = (iw - gap * (stats.length - 1)) / stats.length;
+  const statsY = xpY + xpBandH + gap;
+  if (stats.length > 0) {
+    const sGap = 16;
+    const cw = (iw - sGap * (stats.length - 1)) / stats.length;
     stats.forEach((s, i) => {
-      const sx = x + pad + i * (cw + gap);
-      roundRect(ctx, sx, miniY, cw, miniH, 18);
-      ctx.fillStyle = darkSurface ? 'rgba(255,255,255,0.048)' : 'rgba(241, 243, 245, 0.88)';
+      const sx = ix + i * (cw + sGap);
+      roundRect(ctx, sx, statsY, cw, statsH, 20);
+      ctx.fillStyle = darkSurface ? 'rgba(255, 255, 255, 0.055)' : 'rgba(241, 243, 245, 0.92)';
       ctx.fill();
-      ctx.strokeStyle = darkSurface ? 'rgba(255,255,255,0.1)' : '#C9CED4';
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = darkSurface ? 'rgba(255, 255, 255, 0.12)' : '#C9CED4';
+      ctx.lineWidth = 1.6;
       ctx.stroke();
 
       ctx.textAlign = 'center';
       ctx.fillStyle = darkSurface ? '#8F99A3' : '#4B535C';
-      ctx.font = `700 ${isTall ? 17 : 14}px "Barlow Semi Condensed", system-ui, sans-serif`;
-      ctx.fillText(s.label, sx + cw / 2, miniY + (isTall ? 38 : 28));
+      ctx.font = `700 ${isTall ? 18 : 14}px "Barlow Semi Condensed", system-ui, sans-serif`;
+      ctx.fillText(s.label, sx + cw / 2, statsY + (isTall ? 44 : 29));
 
-      ctx.fillStyle = s.gold ? '#F5C400' : darkSurface ? '#FFFFFF' : '#15181B';
-      ctx.font = `800 ${isTall ? 33 : 24}px "Barlow Semi Condensed", system-ui, sans-serif`;
-      ctx.fillText(truncateText(ctx, s.value, cw - 20), sx + cw / 2, miniY + (isTall ? 86 : 62));
+      ctx.fillStyle = s.gold ? (darkSurface ? '#F5C400' : '#B88900') : darkSurface ? '#FFFFFF' : '#15181B';
+      ctx.font = `800 ${isTall ? 35 : 24}px "Barlow Semi Condensed", system-ui, sans-serif`;
+      ctx.fillText(truncateText(ctx, s.value, cw - 20), sx + cw / 2, statsY + (isTall ? 98 : 64));
     });
+  }
+
+  // ---------- 5. STRIP SEGEL BAWAH (khusus 9:16) ----------
+  if (sealH > 0) {
+    const sealY = statsY + statsH + gap;
+    roundRect(ctx, ix, sealY, iw, sealH, 16);
+    ctx.fillStyle = darkSurface ? 'rgba(255, 255, 255, 0.04)' : 'rgba(255, 244, 196, 0.78)';
+    ctx.fill();
+    ctx.save();
+    ctx.setLineDash([8, 6]);
+    ctx.strokeStyle = darkSurface ? 'rgba(245, 196, 0, 0.35)' : '#D4A800';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = darkSurface ? '#D7DCE2' : '#1C2024';
+    ctx.font = '700 20px "Barlow Semi Condensed", system-ui, sans-serif';
+    ctx.fillText('OFFICIAL RIDER ACHIEVEMENT · BRENDY TOURING NETWORK', cx, sealY + sealH / 2 + 1);
+    ctx.textBaseline = 'alphabetic';
   }
 }
 

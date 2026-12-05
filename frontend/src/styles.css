@@ -1786,15 +1786,22 @@ img { display: block; }
 
 /* Tombol share di card touring, riwayat, & achievement */
 .history-head-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.history-head-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.btn-danger-quiet { color: var(--stop); border-color: color-mix(in srgb, var(--stop) 35%, var(--line)); }
+.btn-danger-quiet:hover:not(:disabled) { background: var(--sos-soft); border-color: var(--stop); }
 .tour-row-wrap { display: flex; align-items: center; gap: 6px; padding-right: 12px; }
 .tour-row-wrap > .tour-row { flex: 1 1 auto; min-width: 0; padding-right: 8px; }
-.tour-share-btn {
+.tour-share-btn,
+.tour-delete-btn {
   flex: none; width: 40px; height: 40px; display: grid; place-items: center;
   border-radius: var(--r); border: 1px solid var(--line); background: var(--surface-2);
-  color: var(--ink); cursor: pointer; transition: border-color .15s, background-color .15s;
+  color: var(--ink); cursor: pointer; transition: border-color .15s, background-color .15s, color .15s;
 }
 .tour-share-btn:hover:not(:disabled) { border-color: var(--ink); background: var(--marking-soft); color: var(--accent-ink); }
-.tour-share-btn:disabled { opacity: .5; cursor: wait; }
+.tour-delete-btn { color: var(--muted); }
+.tour-delete-btn:hover:not(:disabled) { border-color: var(--stop); background: var(--sos-soft); color: var(--stop); }
+.tour-share-btn:disabled,
+.tour-delete-btn:disabled { opacity: .5; cursor: wait; }
 
 .active-tour-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 2px; }
 .card-share-pill {

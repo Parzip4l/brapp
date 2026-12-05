@@ -127,6 +127,7 @@ export const api = {
   finishTour: (id: TourId) => request<{ tour: Tour }>('POST', `/tours/${id}/finish`, {}),
   history: (page = 1, limit = 10) => request<HistoryPageResult>('GET', `/history?page=${page}&limit=${limit}`),
   historyDetail: (id: TourId) => request<HistoryDetail>('GET', `/history/${id}`),
+  deleteHistory: (id: TourId) => request<{ ok: true }>('DELETE', `/history/${id}`),
   achievementsSummary: () => request<AchievementSummary>('GET', '/achievements/summary'),
   achievements: (params?: { status?: string; category?: string; tier?: string; type?: string }) => {
     const q = new URLSearchParams();
