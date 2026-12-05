@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Kebijakan Privasi — Brendy App</title>
+  <link rel="icon" href="/icon-64.png" type="image/png" />
+  <style>
+    :root { --bg:#111417; --surface:#1b1f23; --ink:#e6eaee; --muted:#9ba5b0; --line:#2e353d; --accent:#f5c400; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--ink); font:400 16px/1.65 system-ui,-apple-system,'Segoe UI',sans-serif; }
+    main { max-width:760px; margin:0 auto; padding:32px 20px 64px; }
+    header { display:flex; align-items:center; gap:14px; padding-bottom:20px; border-bottom:1px solid var(--line); margin-bottom:24px; }
+    header img { width:52px; height:52px; border-radius:12px; border:2px solid var(--accent); }
+    h1 { margin:0; font-size:26px; line-height:1.2; }
+    .sub { color:var(--muted); font-size:14px; margin-top:4px; }
+    section { background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:20px; margin-bottom:16px; }
+    h2 { margin:0 0 10px; font-size:18px; color:var(--accent); }
+    p, li { color:var(--ink); margin:0 0 10px; }
+    ul { padding-left:20px; margin:0 0 10px; }
+    a { color:var(--accent); }
+    footer { text-align:center; color:var(--muted); font-size:13px; margin-top:28px; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <img src="/icon-192.png" alt="Brendy App" />
+      <div>
+        <h1>Kebijakan Privasi Brendy App</h1>
+        <div class="sub">Terakhir diperbarui: 5 Desember 2026 · com.gmtekno.brapp</div>
+      </div>
+    </header>
+
+    <section>
+      <h2>1. Data yang Kami Kumpulkan</h2>
+      <p>Brendy App adalah aplikasi pendamping touring motor untuk navigasi rombongan, intercom suara, riwayat perjalanan, pencapaian rider, dan panggilan darurat (SOS). Kami mengumpulkan data berikut hanya untuk menjalankan fungsi inti aplikasi:</p>
+      <ul>
+        <li><strong>Informasi Akun &amp; Profil Motor:</strong> Nama, alamat email, kata sandi terenkripsi, jenis/nama motor, plat nomor (opsional), ikon motor (opsional), dan nomor kontak darurat pribadi (opsional, tidak pernah dibagikan ke rider lain).</li>
+        <li><strong>Data Lokasi (GPS Presisi — Foreground &amp; Background):</strong> Koordinat latitude/longitude, kecepatan, arah (heading), elevasi, dan akurasi GPS <em>hanya saat Anda menekan tombol "Mulai ride"</em> dalam sebuah tour aktif.</li>
+        <li><strong>Audio Mikrofon (Intercom):</strong> Digunakan secara real-time untuk komunikasi suara peer-to-peer (WebRTC) antar anggota rombongan saat ride aktif. <strong>Kami tidak pernah merekam atau menyimpan audio percakapan di server.</strong></li>
+        <li><strong>Data Sensor Gerak (Akselerometer):</strong> Digunakan secara agregat untuk membantu memverifikasi perjalanan touring yang sah dan mencegah manipulasi lokasi palsu (Fake GPS).</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>2. Penggunaan Lokasi di Latar Belakang (Background Location)</h2>
+      <p>Aplikasi Android &amp; iOS Brendy App meminta izin lokasi di latar belakang (<em>Allow all the time / Selalu</em>) dan menjalankan <em>Foreground Service</em> dengan notifikasi aktif yang terlihat jelas di status bar saat mode ride berlangsung. Hal ini diperlukan agar:</p>
+      <ul>
+        <li>Posisi Anda tetap terpantau oleh rombongan touring ketika layar ponsel dikunci atau dimasukkan ke dalam saku/jaket saat berkendara.</li>
+        <li>Jejak rute perjalanan, jarak tempuh, dan stempel Digital Touring Passport tetap terekam utuh meskipun melewati area sinyal lemah.</li>
+        <li>Koordinat terbaru tersedia untuk fitur bantuan darurat <strong>SOS</strong> apabila terjadi kendala di jalan.</li>
+      </ul>
+      <p>Pelacakan lokasi di latar belakang <strong>segera berhenti sepenuhnya</strong> begitu Anda menekan tombol <strong>Selesai ride</strong> atau menutup sesi touring.</p>
+    </section>
+
+    <section>
+      <h2>3. Berbagi Data &amp; Privasi</h2>
+      <ul>
+        <li>Posisi live Anda hanya terlihat oleh anggota rombongan yang tergabung di dalam tour yang sama menggunakan kode undangan.</li>
+        <li>Nomor kontak darurat hanya disimpan untuk akun Anda sendiri (untuk memudahkan pembuatan SMS darurat) dan tidak pernah ditampilkan kepada pengguna lain.</li>
+        <li>Kami <strong>tidak menjual, menyewakan, atau membagikan</strong> data pribadi maupun data lokasi Anda kepada pengiklan atau pihak ketiga mana pun.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>4. Keamanan, Retensi &amp; Penghapusan Data</h2>
+      <p>Seluruh komunikasi antara aplikasi dan server dienkripsi menggunakan HTTPS/TLS. Kata sandi disimpan menggunakan hashing standar industri.</p>
+      <ul>
+        <li><strong>Hapus Riwayat Touring:</strong> Anda dapat menghapus riwayat perjalanan touring kapan saja langsung dari menu <em>Riwayat</em> di dalam aplikasi.</li>
+        <li><strong>Hapus Akun Permanen:</strong> Untuk meminta penghapusan akun beserta seluruh data terkait secara permanen, silakan kirim email dari alamat email terdaftar ke <a href="mailto:sobirinjamo33@gmail.com">sobirinjamo33@gmail.com</a> dengan subjek <em>Hapus Akun Brendy App</em>. Permintaan akan diproses maksimal 7 hari kerja.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>5. Kontak Pengembang</h2>
+      <p>Jika Anda memiliki pertanyaan mengenai kebijakan privasi ini, hubungi pengembang Brendy App:</p>
+      <p><strong>Brendy App / GM Tekno</strong><br />Website: <a href="https://brapp.gm-tekno.com">https://brapp.gm-tekno.com</a><br />Email: <a href="mailto:sobirinjamo33@gmail.com">sobirinjamo33@gmail.com</a></p>
+    </section>
+
+    <footer>&copy; 2026 Brendy App · Hak cipta dilindungi.</footer>
+  </main>
+</body>
+</html>
